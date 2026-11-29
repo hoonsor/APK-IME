@@ -2,8 +2,11 @@ package tw.hoonsor.ime.voice
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tw.hoonsor.ime.voice.ai.AiException
+import tw.hoonsor.ime.voice.ai.AiHttp
 import tw.hoonsor.ime.voice.ai.Prompts
 import tw.hoonsor.ime.voice.ai.Sanitizer
 import tw.hoonsor.ime.voice.audio.AudioRules
@@ -125,5 +128,33 @@ class VoiceTextTest {
         assertEquals("幫我用 Python 寫一個腳本，然後發給我", c.convert("帮我用 Python 写一个脚本，然后发给我"))
         assertEquals("這個文件", c.convert("这个文件")) // s2tw 不會改成「檔案」
         assertEquals("記得分享給大家", c.convert("记得分享给大家"))
+    }
+
+    // ---------- 未潤飾時的贅詞規則（與桌面版 utils/text_rules.remove_fillers 一致） ----------
+
+    @Test fun meaningfulWordsKept() {
+        assertEquals("這個方案不對，我們去那裡。", TextRules.removeFillers("這個方案不對，我們去那裡。"))
+        assertEquals("其實我們就是要做這個", TextRules.removeFillers("其實我們就是要做這個"))
+        assertEquals("然後再寄出", TextRules.removeFillers("然後再寄出"))
+    }
+
+    @Test fun standaloneFillersRemoved() {
+        assertEquals("我們明天開會。", TextRules.removeFillers("嗯，所以說，我們明天開會。"))
+        assertEquals("我覺得可以", TextRules.removeFillers("呃我覺得可以"))
+        assertEquals("好，就這樣。", TextRules.removeFillers("欸好，怎麼講，就這樣。"))
+    }
+
+    // ---------- 長段口述：推理模型截斷（桌面版 v2.10.1） ----------
+
+    @Test fun truncatedOutputIsAnError() {
+        assertThrows(AiException::class.java) { AiHttp.checkFinish("length") }
+        AiHttp.checkFinish("stop")
+        AiHttp.checkFinish(null)
+    }
+
+    @Test fun reasoningModelsUseLowEffort() {
+        assertEquals("low", AiHttp.reasoningEffort("openai/gpt-oss-120b"))
+        assertNull(AiHttp.reasoningEffort("qwen/qwen3.8-27b"))
+        assertTrue(AiHttp.CHAT_MAX_TOKENS >= 4096)
     }
 }

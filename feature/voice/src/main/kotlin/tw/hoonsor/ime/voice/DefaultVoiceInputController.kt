@@ -207,7 +207,8 @@ internal class DefaultVoiceInputController(
         val cfg = runner.config
         val translate = mode == VoiceMode.TRANSLATE
         if (!translate) {
-            if (!cfg.polishEnabled || raw.length <= 3 || hints?.fieldType == FieldType.SEARCH) return raw
+            // 沒經過 LLM 時套用桌面版的贅詞規則（只刪獨立成段的口頭禪）
+            if (!cfg.polishEnabled || raw.length <= 3 || hints?.fieldType == FieldType.SEARCH) return TextRules.removeFillers(raw)
         }
         val system = Prompts.join(
             if (english && !translate) Prompts.POLISH_EN else Prompts.POLISH_ZH,
@@ -221,7 +222,7 @@ internal class DefaultVoiceInputController(
         } catch (e: AiException) {
             if (translate) throw e
             note = "潤飾失敗，已輸出原文（${e.message}）"
-            raw
+            TextRules.removeFillers(raw)
         }
     }
 
@@ -242,6 +243,6 @@ internal class DefaultVoiceInputController(
 
     companion object {
         private const val TAG = "VoiceController"
-        private const val POLISH_TIMEOUT = 15_000
+        private const val POLISH_TIMEOUT = 30_000 // 長段口述（最長 180 秒）潤飾需要較久
     }
 }
