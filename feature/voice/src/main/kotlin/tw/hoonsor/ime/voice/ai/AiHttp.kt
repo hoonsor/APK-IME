@@ -21,8 +21,22 @@ object AiHttp {
 
     data class Call(val base: String, val key: String, val model: String)
 
+    /** 推理模型的思考也算在 max_tokens 內，長段口述（最長 180 秒）要留足空間（桌面版 v2.10.1）。 */
+    const val CHAT_MAX_TOKENS = 4096
+
+    /** gpt-oss 系列預設 medium 推理，潤飾只需要 low（較快、不易用光 max_tokens）。 */
+    fun reasoningEffort(model: String): String? = if ("gpt-oss" in model) "low" else null
+
+    /**
+     * 輸出被截斷（finish_reason=length）時一律視為失敗：空字串會被當成「沒有可輸出的內容」而整段消失，
+     * 半截會少字。拋出後由呼叫端改用備援模型或 STT 原文。
+     */
+    fun checkFinish(finishReason: String?) {
+        if (finishReason == "length") throw AiException(VoiceErrorCode.PROVIDER_ERROR, "AI 輸出被截斷（內容太長）")
+    }
+
     /** chat/completions，回傳 content（未清洗）。 */
-    fun chat(c: Call, system: String, user: String, timeoutMs: Int = 15_000, temperature: Double = 0.2, maxTokens: Int = 2048): String {
+    fun chat(c: Call, system: String, user: String, timeoutMs: Int = 30_000, temperature: Double = 0.2, maxTokens: Int = CHAT_MAX_TOKENS): String {
         val body = JSONObject()
             .put("model", c.model)
             .put("temperature", temperature)
@@ -30,18 +44,20 @@ object AiHttp {
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user)))
+        reasoningEffort(c.model)?.let { body.put("reasoning_effort", it) }
         val resp = request("${c.base}/chat/completions", c.key, "application/json; charset=utf-8",
             body.toString().toByteArray(Charsets.UTF_8), timeoutMs)
-        return try {
-            val msg = JSONObject(resp).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-            msg.optString("content", "")
+        val choice = try {
+            JSONObject(resp).getJSONArray("choices").getJSONObject(0)
         } catch (e: Exception) {
             throw AiException(VoiceErrorCode.PROVIDER_ERROR, "回應格式無法解析：${resp.take(200)}")
         }
+        checkFinish(choice.optString("finish_reason").ifEmpty { null })
+        return choice.optJSONObject("message")?.optString("content", "") ?: ""
     }
 
     /** audio/transcriptions（multipart），回傳 text。 */
-    fun transcribe(c: Call, wav: ByteArray, language: String?, prompt: String?, timeoutMs: Int = 25_000): String {
+    fun transcribe(c: Call, wav: ByteArray, language: String?, prompt: String?, timeoutMs: Int = 30_000): String {
         val boundary = "----zhuyin" + UUID.randomUUID().toString().replace("-", "")
         val out = ByteArrayOutputStream(wav.size + 1024)
         fun field(name: String, value: String) {
@@ -49,6 +65,7 @@ object AiHttp {
         }
         field("model", c.model)
         field("response_format", "json")
+        field("temperature", "0") // 與桌面版 stt/cloud_stt.py 相同：降低隨機性與幻聽
         if (!language.isNullOrEmpty()) field("language", language)
         if (!prompt.isNullOrEmpty()) field("prompt", prompt)
         out.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"audio.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray(Charsets.UTF_8))

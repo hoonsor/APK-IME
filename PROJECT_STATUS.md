@@ -1,6 +1,6 @@
 # 倬注音（APK-IME）— 專案狀態
 
-> 目前版本：v0.9.0 ｜ 最後更新：2026/11/10
+> 目前版本：v0.9.1 ｜ 最後更新：2026/11/29
 > 專案規則與架構見 `AGENTS.md`；每日開發細節見 `docs/STATUS_ZHUYIN.md`。
 
 ## 📌 專案概述
@@ -65,6 +65,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
+| v0.9.1 | 2026/11/29 | （本筆提交） | fix(voice): 語音辨識與潤飾對齊桌面版嘴炮輸入法 v2.10.1：潤飾 `max_tokens` 2048→4096、`gpt-oss` 加 `reasoning_effort=low`、輸出被截斷（`finish_reason=length`）改用備援模型或原文，不再顯示「沒有可輸出的內容」而整段消失；STT 加 `temperature=0`；STT 與潤飾逾時改 30 秒；沒經過潤飾時（關閉、太短、搜尋欄、潤飾失敗）刪除獨立成段的口頭禪（嗯、呃、所以說…），與桌面版相同 | 長段口述（最長 180 秒）可能被推理模型截斷而遺失；倬要手機與桌面的辨識邏輯一致 |
 | v0.9.0 | 2026/11/10 | （本筆提交） | feat(backup): 每日自動備份：每天把字典（user_dict.tsv）、鍵盤設定、AI 模型設定打包成 zip 存到 `Documents/HoonsorBackup/ZhuyinIME/`（Dropsync 同步到 Dropbox），內容沒變不另存、只留 7 份；設定頁新增開關、狀態、「立即備份」與「從自動備份檔還原」（還原前自動保留目前字典，可復原）。不含 API key 與剪貼簿 | 倬要所有 APP 每天自動備份到 Dropbox，換機或誤刪都救得回來 |
 | v0.8.0 | 2026/11/02 | （本筆提交） | feat(keyboard): 注音與英文空白鍵改為四符號鍵（點一下仍是空白／一聲；注音 ↖： ↗； ↘「、英文 ↖? ↗! ↘:）；設定頁新增「自訂四符號鍵」，六顆鍵都能改內容（空白鍵左下除外）、留空用預設、可恢復預設 | 倬要更多符號一滑就到，並能自己決定放什麼 |
 | v0.7.1 | 2026/10/25 | （本筆提交） | feat(keyboard): 注音空白鍵右邊「。」改為四符號鍵（點。↖& ↗● ↘（）；英文空白鍵左右改為四符號鍵（點@ ↖, ↗- ↘_／點.com ↖. ↗~ ↘;），空白鍵縮窄；`.com` 也會累積進英文詞 | 倬要常用的 & ● （ 與 email 符號一鍵就到 |
@@ -104,3 +105,4 @@
 | 2026/11/10 | A（家裡；由 42 號對話派工的子代理，在 worktree `D:/dev/zhuyin-voice-ime-backup`、分支 `feat/auto-backup`） | 套用共用模組 android-auto-backup：`tw/hoonsor/backup/` 兩個 Java 檔、`settings/ImeBackup.kt`（zip 匯出入＋`ZhuyinBackupSource`）、`UserPhraseStore.replaceAllFromTsv`、設定頁自動備份區塊、ImeBackupTest／AutoBackupTest | zip 內容：manifest.json、user_dict.tsv（原格式）、prefs/ime.json、prefs/ai_config.json（帶型別 JSON，照語音總控 SettingsBackup）；偏好用白名單，名稱像金鑰的鍵一律排除（ai_config 目前沒有金鑰，key 都在 secrets）；zip 項目用固定時間，內容沒變位元組相同才能去重；排程進入點選 `ImeService.onCreate`（輸入法常駐，背景執行緒、錯誤吞掉）＋設定頁 onCreate；資料夾名 `ZhuyinIME`（沒有 lab flavor） | 備份 clip_history（可能有密碼）、secrets（Keystore 換機解不開）、app_update（無意義）；新增 Application 類別（ImeService 已足夠，少一個改動點）；還原用「合併」（自動備份還原應以備份為準） | 實機驗證、未 push、未發版 | 倬實機驗證後合併 main、推 v0.9.0 tag | 命令列建置 `JAVA_HOME=C:/Users/hoonsor/.jdks/jbr-21.0.11`；worktree 要自己複製 `local.properties`（不進 Git） |
 | 2026/10/25 | 未確認（電腦名稱 DESKTOP-5DM4EDT） | 四符號鍵（注音右鍵、英文左右鍵）、`Punct` 改為帶四角符號的 data class、新增 PunctKeyTest | 四符號鍵沿用一般符號鍵流程（成對符號、英文詞累積、大寫一次性解除）；寬文字（.com）自動內縮或縮小字級 | — | 實機驗證、推 v0.7.1 tag | 倬實機回饋 | Android Studio 內建 JBR 是 Java 25（Gradle 8.9 不能用），命令列建置要設 `JAVA_HOME=C:/Users/hoonsor/.jdks/jbr-21.0.11` |
 | 2026/10/18 | A（家裡） | 幻聽過濾提交、共用簽章、GitHub Actions、App 內更新（框架元件版，移植自鬧鐘 APP） | 更新 UI 用 AlertDialog＋執行緒（專案不用 AndroidX／coroutines）；只在設定頁檢查，鍵盤不連網 | — | 推 tag、實機驗證換簽章 | 見「下一步」 | 本機建置用 `C:/Users/hoonsor/.jdks/jbr-21.0.11` |
+| 2026/11/29 | A（家裡） | v0.9.1：語音流程對齊桌面版（截斷保護、推理強度、STT temperature、逾時、未潤飾贅詞規則），`:feature:voice:test` 19 項、`:engine:zhuyin:test`、`:app:testDebugUnitTest`、`assembleDebug` 通過 | 截斷時拋錯走既有的備援→原文流程（不另寫分支）；贅詞清單照桌面版 soul.md 寫死在 `TextRules`（手機沒有 soul 檔） | 桌面版的詞庫模糊修正（手機改用潤飾提示的個人詞典，已涵蓋）；桌面 AGC（手機不需要） | 實機錄一段 1～3 分鐘的長段口述確認不會消失；v0.9.1 tag 尚未推送（倬決定何時發版） | 倬實機測長段口述後推 `v0.9.1` tag 發版 | 本機 Gradle 要用 `~/.jdks/jbr-21.0.11`（Android Studio 內建 JBR 是 25，Gradle 8.9 不支援）；倬的 Groq 組織封鎖 `openai/gpt-oss-120b`（403），若潤飾備援設成它會失敗 |
