@@ -42,6 +42,14 @@ class AutoBackupTest {
         assertEquals("zip", s.extension())
         assertEquals("Documents/HoonsorBackup/ZhuyinIME/", AutoBackup.folder(s))
     }
+
+    /** 自選資料夾的顯示文字（android-auto-backup 1.1.0） */
+    @Test fun treeLabel() {
+        assertEquals("內部儲存空間/Dropbox/備份/", AutoBackup.treeLabel("primary:Dropbox/備份"))
+        assertEquals("內部儲存空間/", AutoBackup.treeLabel("primary:"))
+        assertEquals("1234-ABCD/Backup/", AutoBackup.treeLabel("1234-ABCD:Backup"))
+        assertEquals("", AutoBackup.treeLabel(null))
+    }
 }
 
 class ImeBackupTest {

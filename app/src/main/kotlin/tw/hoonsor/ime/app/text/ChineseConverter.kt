@@ -1,7 +1,7 @@
 package tw.hoonsor.ime.app.text
 
 import android.content.Context
-import android.util.Log
+import tw.hoonsor.log.HLog
 
 /**
  * 繁體 → 簡體轉換（需求八）。資料來自 OpenCC（Apache-2.0）：先比對詞，再逐字轉換。
@@ -26,7 +26,7 @@ object ChineseConverter {
             phrases = p
             chars = c
         } catch (e: Exception) {
-            Log.e("ChineseConverter", "load failed", e)
+            HLog.e("ChineseConverter", "load failed", e)
             chars = HashMap()
             phrases = HashMap()
         }

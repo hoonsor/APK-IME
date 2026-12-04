@@ -10,11 +10,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.util.Log
 import android.widget.Toast
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import tw.hoonsor.log.HLog
 
 /** 下載 APK 到 App 快取目錄，再用 PackageInstaller session 安裝。下載與安裝都是同步函式，要在背景執行緒呼叫。 */
 object UpdateInstaller {
@@ -143,7 +143,7 @@ object UpdateInstaller {
             PackageInstaller.STATUS_FAILURE_BLOCKED -> "安裝被系統阻擋，請確認已允許「安裝不明應用程式」"
             else -> "安裝失敗：${message ?: "未知錯誤（$status）"}"
         }
-        Log.w(TAG, "安裝失敗 status=$status message=$message")
+        HLog.w(TAG, "安裝失敗 status=$status message=$message")
         Handler(Looper.getMainLooper()).post {
             onInstallError?.invoke(text)
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()

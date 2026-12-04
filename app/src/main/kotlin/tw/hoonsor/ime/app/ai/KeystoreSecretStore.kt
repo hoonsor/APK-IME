@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import android.util.Log
 import tw.hoonsor.ime.contracts.SecretProvider
 import tw.hoonsor.ime.contracts.SecretStore
 import java.security.KeyStore
@@ -12,6 +11,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import tw.hoonsor.log.HLog
 
 /**
  * API key 保存：用 Android Keystore 的 AES-GCM 金鑰加密後存在 SharedPreferences。
@@ -35,7 +35,7 @@ class KeystoreSecretStore(context: Context) : SecretStore {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, iv))
             String(cipher.doFinal(raw, 12, raw.size - 12), Charsets.UTF_8)
         } catch (e: Exception) {
-            Log.w(TAG, "decrypt failed for ${provider.name}: ${e.javaClass.simpleName}")
+            HLog.w(TAG, "decrypt failed for ${provider.name}: ${e.javaClass.simpleName}")
             null
         }
     }

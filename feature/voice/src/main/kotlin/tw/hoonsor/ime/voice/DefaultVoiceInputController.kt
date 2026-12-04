@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import tw.hoonsor.ime.contracts.FieldType
@@ -27,6 +26,7 @@ import tw.hoonsor.ime.voice.text.S2tConverter
 import tw.hoonsor.ime.voice.text.TextRules
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import tw.hoonsor.ime.contracts.Diag
 
 /**
  * 語音輸入狀態機（MOBILE_VOICE_HANDOFF §3）。
@@ -69,7 +69,7 @@ internal class DefaultVoiceInputController(
 
     private fun set(s: VoiceState) {
         _state.value = s
-        for (l in listeners) try { l(s) } catch (e: Exception) { Log.w(TAG, "listener", e) }
+        for (l in listeners) try { l(s) } catch (e: Exception) { Diag.w(TAG, "狀態通知失敗", e) }
     }
 
     private val busy get() = state.value.let { it is VoiceState.Recording || it is VoiceState.Transcribing || it is VoiceState.Polishing }
@@ -77,12 +77,14 @@ internal class DefaultVoiceInputController(
     override fun start(mode: VoiceMode, target: TextTarget) {
         if (busy) return
         note = null
+        if (target.hints.isPassword) Diag.i(TAG, "密碼欄位不使用語音")
         if (target.hints.isPassword) return set(VoiceState.Error(VoiceErrorCode.PASSWORD_FIELD, "密碼欄位不使用語音輸入"))
         val sel = if (mode == VoiceMode.EDIT_SELECTION) target.selectedText()?.toString() else null
         if (mode == VoiceMode.EDIT_SELECTION && sel.isNullOrBlank()) {
             return set(VoiceState.Error(VoiceErrorCode.NO_SELECTION, "請先選取要修改的文字"))
         }
         if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Diag.w(TAG, "語音開始被擋：沒有麥克風權限")
             return set(VoiceState.Error(VoiceErrorCode.NO_MIC_PERMISSION, "尚未授權麥克風，點這裡到設定頁授權"))
         }
         val s = ++session
@@ -95,10 +97,12 @@ internal class DefaultVoiceInputController(
         try {
             rec.start()
         } catch (e: Exception) {
+            Diag.e(TAG, "麥克風無法啟動（$mode）", e)
             return set(VoiceState.Error(VoiceErrorCode.UNKNOWN, e.message ?: "麥克風無法啟動"))
         }
         recorder = rec
         startedAt = System.currentTimeMillis()
+        Diag.i(TAG, "語音開始：$mode，欄位 ${target.hints.fieldType}" + if (sel != null) "，選取 ${sel.length} 字" else "")
         set(VoiceState.Recording(0, 0f))
     }
 
@@ -107,11 +111,13 @@ internal class DefaultVoiceInputController(
         val rec = recorder ?: return
         recorder = null
         val s = session
+        Diag.i(TAG, "錄音結束：${System.currentTimeMillis() - startedAt} ms，開始辨識")
         set(VoiceState.Transcribing)
         worker.execute { process(s, rec) }
     }
 
     override fun cancel() {
+        if (busy) Diag.i(TAG, "語音取消（${state.value.javaClass.simpleName}）")
         session++
         recorder?.cancel()
         recorder = null
@@ -130,11 +136,12 @@ internal class DefaultVoiceInputController(
             }
             t.deleteSurroundingText(r.finalText.length, 0)
             t.commitText(if (r.mode == VoiceMode.EDIT_SELECTION) lastSelection ?: "" else r.rawTranscript)
+            Diag.i(TAG, "還原為原文")
             lastResult = null
             note = "已還原為原文"
             set(VoiceState.Idle)
         } catch (e: Exception) {
-            Log.w(TAG, "revert", e)
+            Diag.w(TAG, "還原原文失敗", e)
         }
     }
 
@@ -146,6 +153,7 @@ internal class DefaultVoiceInputController(
     // ---------------------------------------------------------------------
 
     private fun fail(s: Int, code: VoiceErrorCode, msg: String) {
+        Diag.w(TAG, "語音結束（錯誤）：$code，$msg")
         main.post { if (session == s) set(VoiceState.Error(code, msg)) }
     }
 
@@ -154,7 +162,7 @@ internal class DefaultVoiceInputController(
             val r = rec.stop()
             if (session != s) return
             val voiced = r.frames.count { it >= AudioRules.SILENCE_RMS }
-            Log.d(TAG, "peakRms=${"%.4f".format(r.peakRms)} voicedFrames=$voiced frames=${r.frames.size}")
+            Diag.i(TAG, "錄音：peakRms=${"%.4f".format(r.peakRms)} voicedFrames=$voiced frames=${r.frames.size}")
             if (r.peakRms == 0f && r.frames.size > 10) return fail(s, VoiceErrorCode.EMPTY_AUDIO, "沒有收到聲音（麥克風可能被耳機或其他 App 佔用）")
             val range = AudioRules.voicedRange(r.frames) ?: return fail(s, VoiceErrorCode.EMPTY_AUDIO, "沒有聽到說話")
 
@@ -167,7 +175,9 @@ internal class DefaultVoiceInputController(
             val lang = cfg.language
             val english = lang == "en"
             val terms = runner.voiceTerms(60)
-            val (stt, _) = runner.transcribe(wav, if (lang == "zh" || lang == "en") lang else null, Prompts.sttPrompt(terms, english))
+            val t0 = System.currentTimeMillis()
+            val (stt, sttModel) = runner.transcribe(wav, if (lang == "zh" || lang == "en") lang else null, Prompts.sttPrompt(terms, english))
+            Diag.i(TAG, "辨識完成：$sttModel，${stt.trim().length} 字，${System.currentTimeMillis() - t0} ms")
             if (session != s) return
 
             var raw = stt.trim()
@@ -188,6 +198,7 @@ internal class DefaultVoiceInputController(
             }
             if (session != s) return
             if (final.isNullOrEmpty()) {
+                Diag.w(TAG, "潤飾後沒有可輸出的內容（原文 ${raw.length} 字）")
                 main.post { if (session == s) { note = "沒有可輸出的內容"; set(VoiceState.Idle) } }
                 return
             }
@@ -197,7 +208,7 @@ internal class DefaultVoiceInputController(
         } catch (e: AiException) {
             fail(s, e.code, e.message ?: "AI 錯誤")
         } catch (e: Exception) {
-            Log.e(TAG, "process", e)
+            Diag.e(TAG, "語音處理例外", e)
             fail(s, VoiceErrorCode.UNKNOWN, e.message ?: e.javaClass.simpleName)
         }
     }
@@ -220,6 +231,7 @@ internal class DefaultVoiceInputController(
             val (out, _) = runner.chat(AiRole.POLISH, AiRole.POLISH_BACKUP, system, Prompts.draft(raw), POLISH_TIMEOUT)
             Sanitizer.clean(out, raw, guardAnswer = !translate) ?: raw
         } catch (e: AiException) {
+            Diag.w(TAG, "潤飾失敗（${e.code}）" + if (translate) "，翻譯模式報錯" else "，改輸出原文")
             if (translate) throw e
             note = "潤飾失敗，已輸出原文（${e.message}）"
             TextRules.removeFillers(raw)
@@ -232,8 +244,10 @@ internal class DefaultVoiceInputController(
         try {
             if (r.mode == VoiceMode.EDIT_SELECTION) t.replaceSelection(r.finalText) else t.commitText(r.finalText)
         } catch (e: Exception) {
+            Diag.e(TAG, "送出文字失敗", e)
             return set(VoiceState.Error(VoiceErrorCode.UNKNOWN, "無法送出文字"))
         }
+        Diag.i(TAG, "語音結束：送出 ${r.finalText.length} 字（原文 ${r.rawTranscript.length} 字），總耗時 ${r.totalLatencyMs} ms")
         lastResult = r
         lastTarget = t
         lastSelection = selection

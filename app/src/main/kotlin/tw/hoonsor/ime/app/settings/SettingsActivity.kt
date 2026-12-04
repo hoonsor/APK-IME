@@ -22,9 +22,10 @@ import tw.hoonsor.ime.app.update.ReleaseInfo
 import tw.hoonsor.ime.app.update.UpdateChecker
 import tw.hoonsor.ime.app.update.UpdateDialog
 import tw.hoonsor.ime.app.update.UpdateInstaller
+import tw.hoonsor.log.HLog
 
 /**
- * 設定頁（參數設定）：啟用輸入法、測試、偏好開關、詞庫備份／還原（D4）、每日自動備份、App 更新。
+ * 設定頁（參數設定）：啟用輸入法、測試、偏好開關、詞庫備份／還原（D4）、每日自動備份（可自選資料夾）、App 更新、問題排查紀錄。
  * 只用 Android 框架元件，不依賴 AndroidX。
  */
 class SettingsActivity : Activity() {
@@ -142,9 +143,31 @@ class SettingsActivity : Activity() {
                 putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
             }, REQ_RESTORE)
         }
+        // v0.10.0：自選備份資料夾（SAF；android-auto-backup 1.1.0）
+        button("選擇備份資料夾…") {
+            try {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_BACKUP_FOLDER)
+            } catch (e: Exception) {
+                HLog.e("Backup", "無法開啟資料夾選擇器", e)
+                toast("無法開啟資料夾選擇器")
+            }
+        }
+        col.addView(resetFolderButton.apply {
+            text = "改回預設資料夾"
+            setOnClickListener {
+                runCatching { AutoBackup.setCustomFolder(this@SettingsActivity, null) }
+                    .onFailure { HLog.e("Backup", "改回預設資料夾失敗", it) }
+                toast("已改回預設資料夾")
+                refreshBackupStatus()
+            }
+        })
+        col.addView(folderNote.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) })
         col.addView(TextView(this).apply {
-            text = "每天把字典（自建詞、英文詞、常用短語、學習紀錄）、鍵盤設定與 AI 模型設定存成一個 zip 到手機的 " +
-                "${AutoBackup.folder(ZhuyinBackupSource())}，再用 Dropsync 把 Documents/HoonsorBackup 同步到 Dropbox。\n" +
+            text = "每天把字典（自建詞、英文詞、常用短語、學習紀錄）、鍵盤設定與 AI 模型設定存成一個 zip 到備份資料夾" +
+                "（預設是手機的 ${AutoBackup.folder(ZhuyinBackupSource())}），再用 Dropsync 把 Documents/HoonsorBackup 同步到 Dropbox；" +
+                "也可以按「選擇備份資料夾」改存到別的地方（例如雲端硬碟同步的資料夾）。\n" +
                 "・內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份。\n" +
                 "・不含 API key（換機要重新貼上）與剪貼簿紀錄（可能有密碼等敏感內容）。\n" +
                 "・還原會整份取代目前的字典與設定；還原前會自動保留目前的字典，可用「復原上次匯入前的字典」反悔。\n" +
@@ -189,6 +212,34 @@ class SettingsActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         })
 
+        // v0.10.0：問題排查紀錄（hoonsor-kit android-logkit）
+        title("7. 問題排查紀錄")
+        col.addView(TextView(this).apply {
+            text = "記錄輸入法啟動、語音辨識的開始／結束／錯誤、麥克風權限、每日備份與錯誤，出問題時匯出給 AI 排查。" +
+                "絕不記你打的字或語音辨識出來的文字（只記字數）；身分證、手機、Email、API key 會自動遮罩。" +
+                "只存在這支手機上，約 1 MB 後自動覆蓋舊的。"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        })
+        col.addView(logStatus.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) })
+        button("分享 Log") { shareLog() }
+        button("存成檔案…") {
+            try {
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TITLE, HLog.exportName(this@SettingsActivity))
+                }, REQ_LOG_SAVE)
+            } catch (e: Exception) {
+                HLog.e("Log", "無法開啟存檔選擇器", e)
+                toast("無法開啟檔案選擇器")
+            }
+        }
+        button("清除紀錄") {
+            HLog.clear(this)
+            toast("已清除問題排查紀錄")
+            refreshLogStatus()
+        }
+
         val scroll = ScrollView(this).apply {
             addView(col)
             isFillViewport = true
@@ -204,9 +255,9 @@ class SettingsActivity : Activity() {
         }
         setContentView(scroll)
         autoCheckUpdate()
-        // 第二個進入點（第一個是 ImeService.onCreate）：剛安裝、還沒切到這個輸入法時，打開設定頁也會排好每日備份
-        runCatching { AutoBackup.ensureScheduled(this) }
+        // 每日備份的排程在 ImeApp（Application）：輸入法與設定頁都會經過
         refreshBackupStatus()
+        refreshLogStatus()
     }
 
     // =====================================================================
@@ -214,9 +265,27 @@ class SettingsActivity : Activity() {
     // =====================================================================
 
     private val backupStatus by lazy { TextView(this) }
+    private val folderNote by lazy { TextView(this) }
+    private val resetFolderButton by lazy { Button(this) }
 
     private fun refreshBackupStatus() {
         backupStatus.text = runCatching { AutoBackup.statusText(this) }.getOrElse { "無法讀取備份狀態" }
+        val custom = runCatching { AutoBackup.customFolder(this) != null }.getOrDefault(false)
+        folderNote.text = (if (custom) "自選資料夾：" else "預設資料夾：") +
+            runCatching { AutoBackup.folderLabel(this, ZhuyinBackupSource()) }.getOrDefault("")
+        resetFolderButton.visibility = if (custom) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    /** 「選擇備份資料夾」的結果 */
+    private fun onFolderPicked(tree: android.net.Uri) {
+        try {
+            AutoBackup.setCustomFolder(this, tree)
+            toast("之後備份會存到：${AutoBackup.folderLabel(this, ZhuyinBackupSource())}")
+        } catch (e: Exception) {
+            HLog.e("Backup", "設定備份資料夾失敗", e)
+            toast("這個資料夾不能用：${e.message}")
+        }
+        refreshBackupStatus()
     }
 
     private fun backupNow() {
@@ -225,7 +294,7 @@ class SettingsActivity : Activity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 refreshBackupStatus()
-                toast(err?.let { "備份失敗：$it" } ?: "已備份到 ${AutoBackup.folder(ZhuyinBackupSource())}")
+                toast(err?.let { "備份失敗：$it" } ?: "已備份到 ${AutoBackup.folderLabel(this, ZhuyinBackupSource())}")
             }
         }
     }
@@ -238,6 +307,7 @@ class SettingsActivity : Activity() {
                     ?: throw IllegalStateException("無法讀取檔案")
                 main.post { confirmRestore(b) }
             } catch (e: Exception) {
+                HLog.e("Backup", "讀取備份檔失敗", e)
                 main.post { toast("無法還原：${e.message}") }
             }
         }
@@ -258,7 +328,12 @@ class SettingsActivity : Activity() {
             .setMessage(msg)
             .setPositiveButton("還原") { _, _ ->
                 io.execute {
-                    val result = try { ImeBackup.restore(this, b) + "，鍵盤下次開啟時生效" } catch (e: Exception) { "還原失敗：${e.message}" }
+                    val result = try {
+                        ImeBackup.restore(this, b).also { HLog.i("Backup", "從備份檔還原：字典 ${b.dictLines} 筆") } + "，鍵盤下次開啟時生效"
+                    } catch (e: Exception) {
+                        HLog.e("Backup", "還原失敗", e)
+                        "還原失敗：${e.message}"
+                    }
                     main.post {
                         Toast.makeText(this, result, Toast.LENGTH_LONG).show()
                         if (!isFinishing && !isDestroyed) recreate() // 開關重新讀設定，避免畫面顯示舊值
@@ -279,6 +354,7 @@ class SettingsActivity : Activity() {
         super.onResume()
         updateDialog?.onResume()
         refreshBackupStatus()
+        refreshLogStatus()
     }
 
     /** 每天最多一次，在背景查 GitHub；有新版才跳對話框，錯誤一律安靜略過 */
@@ -323,12 +399,27 @@ class SettingsActivity : Activity() {
         val uri = data?.data ?: return
         if (resultCode != RESULT_OK) return
         when (requestCode) {
+            REQ_BACKUP_FOLDER -> onFolderPicked(uri)
+            REQ_LOG_SAVE -> io.execute {
+                val msg = try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { HLog.writeReport(applicationContext, it) }
+                        ?: throw IllegalStateException("無法寫入")
+                    "已存檔"
+                } catch (e: Exception) {
+                    HLog.e("Log", "存成檔案失敗", e)
+                    "存檔失敗：${e.message}"
+                }
+                main.post { toast(msg); refreshLogStatus() }
+            }
             REQ_EXPORT -> io.execute {
                 val msg = try {
                     val bytes = dictionaryBytes()
                     contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
                     "已匯出"
-                } catch (e: Exception) { "匯出失敗：${e.message}" }
+                } catch (e: Exception) {
+                    HLog.e("Dict", "字典匯出失敗", e)
+                    "匯出失敗：${e.message}"
+                }
                 main.post { toast(msg) }
             }
             REQ_IMPORT -> readImport(uri)
@@ -411,6 +502,7 @@ class SettingsActivity : Activity() {
                 val d = parsed.data.copy(phrases = parsed.data.phrases + extra)
                 main.post { confirmImport(d, errors) }
             } catch (e: Exception) {
+                HLog.e("Dict", "字典匯入讀檔失敗", e)
                 main.post { toast("匯入失敗：${e.message}") }
             }
         }
@@ -458,8 +550,12 @@ class SettingsActivity : Activity() {
                 val store = UserPhraseStore.get(this)
                 store.load()
                 store.applyCsv(d, replace)
+                HLog.i("Dict", "字典匯入（${if (replace) "取代" else "合併"}）：中文詞 ${d.phrases.size}、英文詞 ${d.words.size}、短語 ${d.quick.size} 筆")
                 (if (replace) "已取代字典" else "已合併") + "，鍵盤下次開啟時生效"
-            } catch (e: Exception) { "匯入失敗：${e.message}" }
+            } catch (e: Exception) {
+                HLog.e("Dict", "字典匯入失敗", e)
+                "匯入失敗：${e.message}"
+            }
             main.post { toast(msg) }
         }
     }
@@ -475,9 +571,37 @@ class SettingsActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    // =====================================================================
+    // 問題排查紀錄（HLog）
+    // =====================================================================
+
+    private val logStatus by lazy { TextView(this) }
+
+    private fun refreshLogStatus() {
+        logStatus.text = runCatching { HLog.statusText(this) }.getOrDefault("")
+    }
+
+    /** 背景整理匯出檔，主執行緒開分享面板 */
+    private fun shareLog() {
+        logStatus.text = "整理中…"
+        io.execute {
+            val intent = try { HLog.shareIntent(applicationContext) } catch (e: Exception) {
+                HLog.e("Log", "匯出失敗", e)
+                main.post { toast("匯出失敗：${e.message}"); refreshLogStatus() }
+                return@execute
+            }
+            main.post {
+                refreshLogStatus()
+                if (!isFinishing && !isDestroyed) runCatching { startActivity(intent) }.onFailure { toast("無法開啟分享選單") }
+            }
+        }
+    }
+
     companion object {
         private const val REQ_EXPORT = 1
         private const val REQ_IMPORT = 2
         private const val REQ_RESTORE = 3
+        private const val REQ_BACKUP_FOLDER = 4
+        private const val REQ_LOG_SAVE = 5
     }
 }

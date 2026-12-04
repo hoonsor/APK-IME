@@ -4,10 +4,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import tw.hoonsor.ime.app.UserPhraseStore
 import java.io.File
 import java.util.concurrent.Executors
+import tw.hoonsor.log.HLog
 
 /**
  * 剪貼簿歷史（類似電腦版 Ditto，需求十三）。
@@ -45,7 +45,7 @@ class ClipboardHistory private constructor(context: Context) {
                     }
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "load failed", e)
+                HLog.w(TAG, "load failed", e)
             }
         }
         loaded = true
@@ -109,7 +109,7 @@ class ClipboardHistory private constructor(context: Context) {
         val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(app)?.toString() else null
         if (text != null) add(text, maxItems) else false
     } catch (e: Exception) {
-        Log.w(TAG, "capture failed", e)
+        HLog.w(TAG, "capture failed", e)
         false
     }
 
@@ -129,7 +129,7 @@ class ClipboardHistory private constructor(context: Context) {
                 tmp.writeText(data)
                 if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
             } catch (e: Exception) {
-                Log.w(TAG, "save failed", e)
+                HLog.w(TAG, "save failed", e)
             }
         }
     }

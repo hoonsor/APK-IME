@@ -3,12 +3,12 @@ package tw.hoonsor.ime.app
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import tw.hoonsor.ime.app.settings.DictionaryCsv
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.Executors
+import tw.hoonsor.log.HLog
 
 /**
  * 使用者資料（D1、D2、D4）：注音自建詞、英文詞、常用短語、學習次數。
@@ -56,7 +56,7 @@ class UserPhraseStore private constructor(context: Context) {
             try {
                 file.bufferedReader().useLines { lines -> lines.forEach { parseLine(it) } }
             } catch (e: Exception) {
-                Log.w(TAG, "load failed", e)
+                HLog.w(TAG, "load failed", e)
             }
         }
         loaded = true
@@ -166,7 +166,7 @@ class UserPhraseStore private constructor(context: Context) {
                     tmp.renameTo(file)
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "save failed", e)
+                HLog.w(TAG, "save failed", e)
             }
         }
     }
@@ -196,7 +196,7 @@ class UserPhraseStore private constructor(context: Context) {
      */
     fun applyCsv(d: DictionaryCsv.Data, replace: Boolean) {
         val backup = snapshot()
-        try { beforeImport.writeText(backup) } catch (e: Exception) { Log.w(TAG, "backup failed", e) }
+        try { beforeImport.writeText(backup) } catch (e: Exception) { HLog.w(TAG, "backup failed", e) }
         synchronized(this) {
             if (replace) { phrases.clear(); words.clear(); quick.clear() }
             for (p in d.phrases) {
@@ -235,7 +235,7 @@ class UserPhraseStore private constructor(context: Context) {
      */
     fun replaceAllFromTsv(text: String): Int {
         val backup = snapshot()
-        try { beforeImport.writeText(backup) } catch (e: Exception) { Log.w(TAG, "backup failed", e) }
+        try { beforeImport.writeText(backup) } catch (e: Exception) { HLog.w(TAG, "backup failed", e) }
         var n = 0
         synchronized(this) {
             phrases.clear(); words.clear(); quick.clear(); usage.clear()

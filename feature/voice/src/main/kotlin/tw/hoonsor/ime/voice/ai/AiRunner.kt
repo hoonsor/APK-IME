@@ -3,7 +3,6 @@ package tw.hoonsor.ime.voice.ai
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import tw.hoonsor.ime.contracts.SecretStore
 import tw.hoonsor.ime.contracts.VoiceErrorCode
 import tw.hoonsor.ime.contracts.VoiceTermProvider
@@ -11,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import tw.hoonsor.ime.contracts.Diag
 
 /**
  * 呼叫 suspend 函式（SecretStore、VoiceTermProvider 的實作都不會真的暫停）。
@@ -72,7 +72,7 @@ class AiRunner(context: Context, private val secrets: SecretStore, private val t
                 return run(AiHttp.Call(config.baseUrl(choice.provider), key, choice.model))
             } catch (e: AiException) {
                 if (e.code != VoiceErrorCode.QUOTA) throw e
-                Log.w(TAG, "quota: $name ${choice.model}, trying next key")
+                Diag.w(TAG, "額度用完：$name ${choice.model}，改用下一把 key")
                 exhausted["$name|${choice.model}"] = System.currentTimeMillis() + EXHAUSTED_MS
                 last = e
             }
@@ -89,7 +89,7 @@ class AiRunner(context: Context, private val secrets: SecretStore, private val t
         }
         val b = config.choice(backup)
         val second: AiException? = if (b == null || b == p) null else {
-            Log.w(TAG, "${primary.name} failed (${first.code}), trying backup")
+            Diag.w(TAG, "${primary.name} 失敗（${first.code}），改用備援")
             try {
                 return runModel(b, run) to "${b.provider.label} ${b.model}（備援）"
             } catch (e: AiException) {
@@ -98,6 +98,7 @@ class AiRunner(context: Context, private val secrets: SecretStore, private val t
         }
         // 主要、備援都因額度失敗（或主要額度用完、備援沒設定）→ 通知鍵盤跳出提醒
         if (first.code == VoiceErrorCode.QUOTA && (second == null || second.code == VoiceErrorCode.QUOTA)) {
+            Diag.w(TAG, "${primary.name} 主要與備援額度都用完")
             notifyQuota(primary)
             throw AiException(VoiceErrorCode.QUOTA, "免費額度已達上限")
         }

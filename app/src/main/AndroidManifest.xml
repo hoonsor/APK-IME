@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
+        android:name=".ImeApp"
         android:allowBackup="false"
         android:largeHeap="true"
         android:label="@string/app_name"
@@ -81,6 +82,13 @@
             android:name="tw.hoonsor.backup.BackupJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 問題排查紀錄（hoonsor-kit android-logkit）：只把匯出的 Log 檔唯讀分享給使用者選的 APP -->
+        <provider
+            android:name="tw.hoonsor.log.HLogProvider"
+            android:authorities="${applicationId}.hlog"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- 接收 App 內更新的安裝結果（PackageInstaller session） -->
         <receiver

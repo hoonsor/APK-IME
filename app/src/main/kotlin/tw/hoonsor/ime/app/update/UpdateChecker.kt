@@ -1,11 +1,11 @@
 package tw.hoonsor.ime.app.update
 
 import android.content.Context
-import android.util.Log
 import tw.hoonsor.ime.app.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import tw.hoonsor.log.HLog
 
 /**
  * 從鬧鐘 APP 的 update 套件移植；本專案不用 AndroidX／coroutines，所以改成同步函式，
@@ -50,7 +50,7 @@ object UpdateChecker {
             else -> CheckResult.UpToDate
         }
     } catch (e: Exception) {
-        Log.w(TAG, "檢查更新失敗", e)
+        HLog.w(TAG, "檢查更新失敗", e)
         CheckResult.Failed(e.message ?: e.javaClass.simpleName)
     }
 

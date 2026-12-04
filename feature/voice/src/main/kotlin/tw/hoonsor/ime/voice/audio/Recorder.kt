@@ -4,11 +4,11 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
+import tw.hoonsor.ime.contracts.Diag
 
 /** 錄音參數與靜音判斷（MOBILE_VOICE_HANDOFF §4，桌面版已驗證；門檻需在手機微調）。 */
 object AudioRules {
@@ -103,7 +103,7 @@ class Recorder(private val onFrame: (elapsedMs: Long, level: Float) -> Unit) {
                 }
             } catch (e: Exception) {
                 error = e
-                Log.w("Recorder", "record error", e)
+                Diag.e("Recorder", "錄音錯誤", e)
             } finally {
                 try { rec.stop() } catch (_: Exception) {}
                 rec.release()

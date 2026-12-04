@@ -35,6 +35,7 @@ import tw.hoonsor.ime.voice.ai.AiProvider
 import tw.hoonsor.ime.voice.ai.AiRole
 import tw.hoonsor.ime.voice.audio.AudioRules
 import java.util.concurrent.Executors
+import tw.hoonsor.log.HLog
 
 /**
  * AI 模型設定：API key、各用途的模型（下拉選單＋可自行輸入）、測試按鈕、語音選項。
@@ -342,6 +343,7 @@ class AiSettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_MIC) {
+            HLog.i("Perm", "麥克風權限結果：" + if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "已允許" else "未允許")
             toast(if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) "已授權麥克風" else "未授權麥克風")
             recreate()
         }

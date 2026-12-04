@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -61,6 +60,7 @@ import tw.hoonsor.ime.zhuyin.DefaultZhuyinEngine
 import tw.hoonsor.ime.zhuyin.EngineListener
 import tw.hoonsor.ime.zhuyin.Lexicon
 import java.util.concurrent.Executors
+import tw.hoonsor.log.HLog
 
 /**
  * 輸入法的大腦：持有引擎、送字目標、所有 View，處理所有按鍵與面板切換。
@@ -200,7 +200,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
                     buildEngine()
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "load failed", e)
+                HLog.e(TAG, "詞庫載入失敗", e)
                 main.post { toast("詞庫載入失敗：${e.message}") }
             }
         }
@@ -277,7 +277,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             voice = v
             voicePanel = VoiceModule.createPanelView(c, v, voiceHost).also { voiceSlot.addView(it, match()) }
         } catch (e: Exception) {
-            Log.e(TAG, "voice init failed", e)
+            HLog.e(TAG, "語音模組初始化失敗", e)
         }
         phrasePanel = RowListView(c)
         candGrid = CandidateGridView(c).apply { onPick = { i -> showOverlay(Overlay.NONE); pick(i) } }

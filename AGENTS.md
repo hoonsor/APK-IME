@@ -59,10 +59,13 @@ app/                     輸入法主體
   topbar/    ToolbarView、CandidateBarView、ComposingBoxView
   panel/     PanelController、TileGridView（編輯面板、齒輪）、CandidateGridView、RowListView
   clipboard/ ClipboardHistory、ClipSearch（SearchTarget）
-  settings/  SettingsActivity、DictionaryActivity、DictionaryCsv（匯出入格式）、ExportProvider（分享）、Prefs
+  settings/  SettingsActivity、DictionaryActivity、DictionaryCsv（匯出入格式）、ExportProvider（分享）、Prefs、ImeBackup（每日自動備份 zip）
+  ImeApp                       v0.10.0 新增的 Application：HLog.init → Diag.sink → AutoBackup.logger → 排每日備份
+  java/tw/hoonsor/backup/      hoonsor-kit android-auto-backup 1.1.0（每日自動備份、自選資料夾）
+  java/tw/hoonsor/log/         hoonsor-kit android-logkit 1.0.0（HLog＋HLogProvider：問題排查紀錄與匯出）
   ai/        AiSettingsActivity、KeystoreSecretStore、AppVoiceTerms
   text/      ChineseConverter（繁→簡）
-core/contracts/          模組間介面（純 Kotlin）：TextTarget、VoiceInput、SecretStore、TextRewriter、Dictionary
+core/contracts/          模組間介面（純 Kotlin）：TextTarget、VoiceInput、SecretStore、TextRewriter、Dictionary、Diag（問題排查紀錄入口）
 core/dictionary/         Room 詞庫（保留，未使用）
 engine/zhuyin/           純 Kotlin 注音引擎（Segmenter、Lexicon、DefaultZhuyinEngine），JVM 測試
 feature/voice/           語音與 AI；對外入口只有 VoiceModule
@@ -121,6 +124,8 @@ docs/                    功能、設計、語音 API、歷史文件
 | commit／push 直接執行，留版本紀錄可回滾 | 倬授權（2026-10-11） |
 | 版本 tag 只存在雲端副本 | 雲端 Git proxy 拒絕推送 tag（HTTP 403），不繞過；回滾以 commit hash 為準 |
 | 專案指導文件以 `AGENTS.md` 為主，`CLAUDE.md` 只放 `@AGENTS.md` | 讓不同 AI 讀同一份；`ANTIGRAVITY.md` 留給 Antigravity，Claude 只讀不改 |
+| 問題排查紀錄用 hoonsor-kit android-logkit 的 HLog（v0.10.0）；HLog 放 app，其他模組透過 `core/contracts` 的 `Diag`／`DiagSink` 記錄，由 `ImeApp` 注入 | 倬要每個 APP 都能一鍵匯出 Log 給 AI 排查；依賴方向不能反過來（feature:voice 不依賴 app），新增一個介面檔是最小改動，沒有改既有介面 |
+| 每日備份排程從 `ImeService.onCreate`＋設定頁移到 `ImeApp`（Application） | HLog 必須在最早的地方初始化，順便把兩個排程進入點合成一個（Application 對輸入法服務與設定頁都會執行） |
 | minSdk 29 | 原因待倬確認（骨架時決定；Android 10+ API 較乾淨）。流程標準為 minSdk 30／targetSdk 35，尚未調整 |
 
 ## 6. 絕對不要重踩的坑
@@ -143,6 +148,8 @@ docs/                    功能、設計、語音 API、歷史文件
 16. **倬的本機資料夾沒有 upstream**：不要叫倬 Pull；改用裝置橋接寫檔，或請倬重新 clone。
 17. **MiniMax-M3 是推理模型**：輸出可能含 `<think>`（`Sanitizer` 會清掉），延遲長，不適合語音潤飾。
 18. **解除安裝會清掉 Keystore 的 key 與字典**；換簽章前先匯出字典。
+19. **問題排查紀錄絕不記使用者文字**（v0.10.0）：`HLog`／`Diag` 只記狀態、字數、錯誤碼、模型名稱；不要把 `rawTranscript`、`finalText`、選取文字、剪貼簿、候選字、提示詞或 API 回應內文寫進 Log。遮罩只擋身分證、電話、Email、金鑰這類固定樣式，擋不住一般文字。
+20. **`onStartInput` 很頻繁**：同一個輸入框反覆 focus 不要重複記（`ImeService.lastInputKey`），否則約 1 MB 的 Log 幾天就被洗掉。
 
 ## 7. 倬的偏好
 
@@ -165,6 +172,7 @@ docs/                    功能、設計、語音 API、歷史文件
 - 先讀 `PROJECT_STATUS.md` 的「下一步」與交接紀錄。
 - 改動前確認不破壞既有功能；核心邏輯改動補測試（`engine:zhuyin`、`feature/voice` 的 VoiceTextTest）。
 - 所有送字走 `currentTarget`；網路、錄音、檔案 I/O 一律背景執行緒並攔截例外，失敗要有可見提示。
+- **問題排查紀錄（v0.10.0）**：app 模組用 `HLog.i/w/e(tag, msg[, e])`（取代 `android.util.Log`，HLog 也會鏡像到 logcat `H/<tag>`）；其他模組用 `tw.hoonsor.ime.contracts.Diag`。catch 到的例外都要記；只記長度與次數，**絕不記輸入內容**（見 §6 坑 19）。
 - 推送前掃描敏感資料；只 stage 本次相關檔案；Conventional Commits、繁體中文；每次推送在 `PROJECT_STATUS.md` 版本歷程記一列（含 commit 與原因）。
 - 功能改變更新 `README.md`；架構、規則、踩坑更新本檔；動作改變更新 `docs/AGENT_API.md` 與 `docs/agent-manifest.json`。
 - 只寫相對路徑。

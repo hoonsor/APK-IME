@@ -17,6 +17,7 @@ import tw.hoonsor.ime.app.ui.fillPaint
 import tw.hoonsor.ime.app.ui.strokePaint
 import tw.hoonsor.ime.app.ui.textPaint
 import kotlin.math.abs
+import tw.hoonsor.log.HLog
 
 /**
  * 自繪鍵盤（Canvas），用於注音、英文、符號三種版面。
@@ -233,7 +234,7 @@ class KeyboardView(context: Context) : View(context) {
         try {
             handleTouch(e)
         } catch (ex: Exception) {
-            android.util.Log.e("KeyboardView", "touch error", ex)
+            HLog.e("KeyboardView", "touch error", ex)
             pressed = null
             invalidate()
         }

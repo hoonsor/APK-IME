@@ -3,7 +3,6 @@ package tw.hoonsor.ime.voice
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.View
 import tw.hoonsor.ime.contracts.SecretStore
 import tw.hoonsor.ime.contracts.TextRewriter
@@ -16,6 +15,7 @@ import tw.hoonsor.ime.voice.text.S2tConverter
 import tw.hoonsor.ime.voice.ui.VoicePanelHost
 import tw.hoonsor.ime.voice.ui.VoicePanelView
 import java.util.concurrent.Executors
+import tw.hoonsor.ime.contracts.Diag
 
 /**
  * 語音模組對外入口。:app 只呼叫這裡的函式。
@@ -44,7 +44,7 @@ object VoiceModule {
                     a.open("opencc_tw_variants.txt").bufferedReader(),
                 )
             } catch (e: Exception) {
-                Log.e("VoiceModule", "s2t load failed", e)
+                Diag.e("VoiceModule", "簡轉繁字表載入失敗", e)
             }
         }
     }
