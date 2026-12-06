@@ -221,6 +221,20 @@ class SettingsActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         })
         col.addView(logStatus.apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f) })
+        // v0.11.0：傳給 Claude（Log 存進備份資料夾，Dropsync 同步）
+        col.addView(uploadButton.apply {
+            text = "傳給 Claude"
+            setOnClickListener { uploadLog() }
+        })
+        col.addView(uploadStatus.apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dpi(6f), 0, dpi(6f))
+        })
+        switch("自動傳給 Claude", { HLog.isAutoUpload(this) }, { HLog.setAutoUpload(this, it) })
+        col.addView(TextView(this).apply {
+            text = "每天一次，閃退或沒有回應後下次打開也會自動傳。存在跟每日備份同一個資料夾，只留最近 ${HLog.UPLOAD_KEEP} 份。"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        })
         button("分享 Log") { shareLog() }
         button("存成檔案…") {
             try {
@@ -577,8 +591,26 @@ class SettingsActivity : Activity() {
 
     private val logStatus by lazy { TextView(this) }
 
+    private val uploadButton by lazy { Button(this) }
+    private val uploadStatus by lazy { TextView(this) }
+
     private fun refreshLogStatus() {
         logStatus.text = runCatching { HLog.statusText(this) }.getOrDefault("")
+        uploadStatus.text = runCatching { HLog.uploadStatusText(this) + "\n上傳到：" + HLog.uploadFolderLabel(this) }.getOrDefault("")
+    }
+
+    /** 「傳給 Claude」：背景把完整報告存進備份資料夾（Dropsync 同步後電腦上的 Claude 就能讀） */
+    private fun uploadLog() {
+        uploadButton.isEnabled = false
+        uploadButton.text = "整理中…"
+        HLog.uploadAsync(applicationContext, HLog.REASON_MANUAL) { name, err ->
+            main.post {
+                uploadButton.isEnabled = true
+                uploadButton.text = "傳給 Claude"
+                refreshLogStatus()
+                toast(if (err == null) "已存成 $name，Dropsync 同步後 Claude 就能讀" else "上傳失敗：$err")
+            }
+        }
     }
 
     /** 背景整理匯出檔，主執行緒開分享面板 */

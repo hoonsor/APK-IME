@@ -62,7 +62,7 @@ app/                     輸入法主體
   settings/  SettingsActivity、DictionaryActivity、DictionaryCsv（匯出入格式）、ExportProvider（分享）、Prefs、ImeBackup（每日自動備份 zip）
   ImeApp                       v0.10.0 新增的 Application：HLog.init → Diag.sink → AutoBackup.logger → 排每日備份
   java/tw/hoonsor/backup/      hoonsor-kit android-auto-backup 1.1.0（每日自動備份、自選資料夾）
-  java/tw/hoonsor/log/         hoonsor-kit android-logkit 1.0.0（HLog＋HLogProvider：問題排查紀錄與匯出）
+  java/tw/hoonsor/log/         hoonsor-kit android-logkit 1.1.0（HLog＋HLogProvider：問題排查紀錄與匯出）
   ai/        AiSettingsActivity、KeystoreSecretStore、AppVoiceTerms
   text/      ChineseConverter（繁→簡）
 core/contracts/          模組間介面（純 Kotlin）：TextTarget、VoiceInput、SecretStore、TextRewriter、Dictionary、Diag（問題排查紀錄入口）
