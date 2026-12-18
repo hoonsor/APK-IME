@@ -1,6 +1,6 @@
 # 倬注音（APK-IME）— 專案狀態
 
-> 目前版本：v0.10.0（分支 `feat/logkit-backup`，未合併、未推 tag）｜ 最後更新：2026/12/05
+> 目前版本：v0.12.0（已合併 main，未推 tag）｜ 最後更新：2026/12/19
 > 專案規則與架構見 `AGENTS.md`；每日開發細節見 `docs/STATUS_ZHUYIN.md`。
 
 ## 📌 專案概述
@@ -31,6 +31,7 @@
 - [x] 每日自動備份 zip 到 Documents/HoonsorBackup/ZhuyinIME/（共用模組 android-auto-backup）＋從備份檔還原（2026/11/10）
 - [x] 自動備份可自選資料夾、問題排查紀錄（匯出 Log）（v0.10.0，2026/12/05，android-auto-backup 1.1.0＋android-logkit 1.0.0；待實機驗證）
 - [x] v0.11.0：android-logkit 升 1.1.0，問題排查紀錄加「傳給 Claude」按鈕、上傳狀態與資料夾、「自動傳給 Claude」開關；沒有語音動作（Agent API 尚未實作）（2026/12/06）
+- [x] v0.12.0：android-auto-backup 升 1.2.0，桌面儀表板可一鍵叫輸入法備份（2026/12/19；待實機驗證）
 - [ ] 流程標準補齊：健康檢查頁、LAB 版
 - [ ] 聯絡人匯入（FEATURES D3；權限已宣告、功能未實作）
 
@@ -71,6 +72,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
+| v0.12.0 | 2026/12/19 | （分支 feat/v0.12.0-backup-trigger） | feat(backup): android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `tw.hoonsor.ime.hoonsorbackup`），同簽章的桌面 App 可用 `run`／`status` 叫輸入法立即備份、讀回上次備份狀態；Manifest 新增 signature 權限 `tw.hoonsor.permission.AGENT`（本 App 原本沒有 Agent API） | 倬要在桌面儀表板一鍵叫所有自己的 App 備份 |
 | v0.11.0 | 2026/12/06 | （分支 feat/log-upload） | feat(log): android-logkit 1.0.0 → 1.1.0；設定頁 7. 問題排查紀錄加「傳給 Claude」按鈕、上傳狀態與資料夾、「自動傳給 Claude」開關（沒有語音動作，APP 尚未實作 Agent API） | 倬要省掉「匯出 → 傳電腦 → 貼給 Claude」，Log 直接進備份資料夾由 Dropsync 同步 |
 | v0.10.0 | 2026/12/05 | （本筆提交，分支 feat/logkit-backup） | feat: 自動備份升級 android-auto-backup 1.1.0，設定頁可「選擇備份資料夾／改回預設資料夾」；新增問題排查紀錄（hoonsor-kit android-logkit：`ImeApp`、設定頁「7. 問題排查紀錄」分享 Log／存成檔案／清除；`core/contracts` 新增 `Diag` 讓語音模組也能記錄）；記錄點：輸入法 onCreate／onStartInput／onFinishInput／onDestroy、語音開始／結束／錯誤碼／字數、STT 與潤飾模型、額度與備援、麥克風權限、錄音錯誤、備份與字典匯入匯出、所有 catch 到的例外；絕不記輸入內容 | 倬要每個 APP 的備份資料夾可自選，出問題時能一鍵匯出 Log 給 AI 排查 |
 | v0.9.1 | 2026/11/29 | （本筆提交） | fix(voice): 語音辨識與潤飾對齊桌面版嘴炮輸入法 v2.10.1：潤飾 `max_tokens` 2048→4096、`gpt-oss` 加 `reasoning_effort=low`、輸出被截斷（`finish_reason=length`）改用備援模型或原文，不再顯示「沒有可輸出的內容」而整段消失；STT 加 `temperature=0`；STT 與潤飾逾時改 30 秒；沒經過潤飾時（關閉、太短、搜尋欄、潤飾失敗）刪除獨立成段的口頭禪（嗯、呃、所以說…），與桌面版相同 | 長段口述（最長 180 秒）可能被推理模型截斷而遺失；倬要手機與桌面的辨識邏輯一致 |
@@ -104,6 +106,7 @@
 ## 🤝 交接紀錄
 | 日期 | 電腦 | 完成 | 決定＋原因 | 放棄＋原因 | 未完成 | 下一步 | 環境注意事項 |
 |---|---|---|---|---|---|---|---|
+| 2026/12/19 | A（由 108 號桌面對話派工的子代理，分支 `feat/v0.12.0-backup-trigger`） | v0.12.0：升 android-auto-backup 1.2.0 讓桌面儀表板一鍵備份（kit-add 複製 BackupTriggerProvider.java，AutoBackup／BackupJobService 與模組相同；新增 `.hoonsor-kit.json`）；Manifest 加 provider 與 `tw.hoonsor.permission.AGENT`（signature）宣告；README、AGENTS 同步 | provider 名稱寫完整類別名 `tw.hoonsor.backup.BackupTriggerProvider`（applicationId 與程式套件不同，不能用「.」簡寫）；authority 用 `${applicationId}.hoonsorbackup`＝`tw.hoonsor.ime.hoonsorbackup` | 無 | 實機驗證：裝桌面 v0.22.0 後按儀表板「一鍵備份」，`Documents/HoonsorBackup/ZhuyinIME/` 出現新檔；正式 tag `v0.12.0` 等倬決定 | 倬決定發版時推 `v0.12.0` tag | 無新增環境變數；建置同上一筆 |
 | 2026/12/06 | A（由 42 號對話派工的子代理，worktree `D:/dev/wt/zhuyin-voice-ime-logkit`、分支 `feat/log-upload`，從本機 `origin/main` 切出，未 push） | v0.11.0：HLog.java／HLogTest.kt 換成 android-logkit 1.1.0（專案沒有客製）；`SettingsActivity` 的「7. 問題排查紀錄」加「傳給 Claude」按鈕（進行中顯示「整理中…」並停用）、上傳狀態與資料夾兩行、「自動傳給 Claude」開關，「分享 Log」「存成檔案…」「清除紀錄」保留；README、AGENTS 同步 | 不做語音動作 `log_upload`：沒有 AgentProvider，`docs/agent-manifest.json` 是 `"status": "planned"` 規劃版，等實作 Agent API 時再加；設定頁是框架 View（沒有 Compose），維持同一種寫法 | 無 | 模擬器驗證（主線做）、實機驗證、push、合併、tag；這次 `git fetch` 失敗（Could not resolve host: github.com），分支是從本機既有的 `origin/main` 切的，合併前請先 fetch | 主線模擬器驗證 → 合併 main → 推 `v0.11.0` tag（versionCode 13） | 無新增環境變數；建置同上一筆 |
 | 2026/12/05 | A（由 42 號對話派工的子代理，worktree `D:/dev/wt/zhuyin-voice-ime-logkit`、分支 `feat/logkit-backup`） | v0.10.0：android-auto-backup 升 1.1.0（原本 1.0.0 的 lambda 版直接換成模組檔）＋設定頁自選資料夾；android-logkit 1.0.0 放 `app/src/main/java/tw/hoonsor/log/`；新增 `ImeApp`；`core/contracts/Diag.kt`；app 內 `android.util.Log` 全換成 `HLog`；語音模組改用 `Diag`；設定頁「7. 問題排查紀錄」；測試補 HLogTest（模組附的）、DiagTest、ImeBackupTest 加 treeLabel | HLog 放 app、跨模組用 contracts 的 `Diag`＋`DiagSink`（app 注入），不讓 core／feature 依賴 app；排程從 ImeService＋設定頁合併到 Application；`onStartInput` 只在換輸入框時記一次（避免洗掉 Log）；只記套件名與 inputType、字數，不記文字；音訊焦點：本 App 沒有要求音訊焦點（錄音不需要），所以沒有焦點事件可記 | 在 feature:voice 直接用 android.util.Log（匯不出來）；讓 feature:voice 依賴 app（依賴方向錯誤）；記錄辨識文字前幾個字（個資風險） | 實機驗證（自選資料夾、存成檔案、分享到 LINE／雲端硬碟）、合併、推 tag | 主線檢視 → 合進 main（先打 `pre-merge-v0.10.0`）→ 倬實機驗證「待實機驗證」v0.10.0 各項 → 推 `v0.10.0` tag | 命令列建置 `JAVA_HOME=C:/Users/hoonsor/.jdks/jbr-21.0.11`；worktree 要自己複製 `local.properties` |
 | 2026/10/08～10/09 | 未記錄（雲端對話） | 骨架、功能清單、詞庫轉換、簡拼引擎、可安裝的鍵盤 | 鍵盤自繪 View（IME 穩定）；使用者詞庫用文字檔（無依賴、好備份） | A／B 兩對話平行開發（後改單一對話，倬指示）；扇子兩圈（倬：一圈就好） | 語音模組 | 實機安裝 | 雲端無法連 Maven，只能型別檢查 |
