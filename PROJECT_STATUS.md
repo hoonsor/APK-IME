@@ -1,6 +1,6 @@
 # 倬注音（APK-IME）— 專案狀態
 
-> 目前版本：v0.12.0（已合併 main，未推 tag）；v0.12.1 在分支 `fix/nav-spacer-initial-inset`，等倬同意才合併 ｜ 最後更新：2026/12/23
+> 目前版本：v0.12.1（2026/12/23 倬同意後已合併 main，未推正式 tag；合併前標籤 `pre-merge-v0.12.1`） ｜ 最後更新：2026/12/23
 > 專案規則與架構見 `AGENTS.md`；每日開發細節見 `docs/STATUS_ZHUYIN.md`。
 
 ## 📌 專案概述
@@ -73,7 +73,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
-| v0.12.1 | 2026/12/23 | （分支 fix/nav-spacer-initial-inset） | fix(keyboard): 鍵盤底下讓出手勢列的墊片（navSpacer）建立時就有高度：先用視窗回報的導覽列高度，拿不到就用上次記住的值（存在不進備份的 `ime_runtime` 偏好檔）；剛建立 2 秒內收到的 0 不覆蓋已知高度，2 秒後再向系統問一次。新增 `NavInset`（純邏輯）與 NavInsetTest 8 項；問題排查紀錄新增 createView 與 insets 變動兩種紀錄（只記像素與毫秒） | 倬回報在其他 App 點輸入框時，鍵盤最底下有時 1～2 秒沒有完整顯示、閃一下才正常；原本墊片高度從 0 開始，要等系統送來 insets 才撐高 |
+| v0.12.1 | 2026/12/23 | b4c25ae（合併 7b0a67b） | fix(keyboard): 鍵盤底下讓出手勢列的墊片（navSpacer）建立時就有高度：先用視窗回報的導覽列高度，拿不到就用上次記住的值（存在不進備份的 `ime_runtime` 偏好檔）；剛建立 2 秒內收到的 0 不覆蓋已知高度，2 秒後再向系統問一次。新增 `NavInset`（純邏輯）與 NavInsetTest 8 項；問題排查紀錄新增 createView 與 insets 變動兩種紀錄（只記像素與毫秒） | 倬回報在其他 App 點輸入框時，鍵盤最底下有時 1～2 秒沒有完整顯示、閃一下才正常；原本墊片高度從 0 開始，要等系統送來 insets 才撐高 |
 | v0.12.0 | 2026/12/19 | （分支 feat/v0.12.0-backup-trigger） | feat(backup): android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `tw.hoonsor.ime.hoonsorbackup`），同簽章的桌面 App 可用 `run`／`status` 叫輸入法立即備份、讀回上次備份狀態；Manifest 新增 signature 權限 `tw.hoonsor.permission.AGENT`（本 App 原本沒有 Agent API） | 倬要在桌面儀表板一鍵叫所有自己的 App 備份 |
 | v0.11.0 | 2026/12/06 | （分支 feat/log-upload） | feat(log): android-logkit 1.0.0 → 1.1.0；設定頁 7. 問題排查紀錄加「傳給 Claude」按鈕、上傳狀態與資料夾、「自動傳給 Claude」開關（沒有語音動作，APP 尚未實作 Agent API） | 倬要省掉「匯出 → 傳電腦 → 貼給 Claude」，Log 直接進備份資料夾由 Dropsync 同步 |
 | v0.10.0 | 2026/12/05 | （本筆提交，分支 feat/logkit-backup） | feat: 自動備份升級 android-auto-backup 1.1.0，設定頁可「選擇備份資料夾／改回預設資料夾」；新增問題排查紀錄（hoonsor-kit android-logkit：`ImeApp`、設定頁「7. 問題排查紀錄」分享 Log／存成檔案／清除；`core/contracts` 新增 `Diag` 讓語音模組也能記錄）；記錄點：輸入法 onCreate／onStartInput／onFinishInput／onDestroy、語音開始／結束／錯誤碼／字數、STT 與潤飾模型、額度與備援、麥克風權限、錄音錯誤、備份與字典匯入匯出、所有 catch 到的例外；絕不記輸入內容 | 倬要每個 APP 的備份資料夾可自選，出問題時能一鍵匯出 Log 給 AI 排查 |
