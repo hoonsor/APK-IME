@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -315,16 +316,42 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         root.addView(panelArea, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, c.dpi(prefs.panelHeightDp.toFloat())))
 
         navSpacer = View(c).apply { setBackgroundColor(Palette.BG) }
-        root.addView(navSpacer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        // 初始高度：建立時就先讓出手勢列，不等 insets（否則底列先被蓋住、之後鍵盤再長高一次，看起來閃一下）
+        // 記在另一個偏好檔（ime_runtime），不進備份：這是這支手機的畫面尺寸，不是使用者設定
+        val runtime = c.getSharedPreferences("ime_runtime", Context.MODE_PRIVATE)
+        val fromWindow = if (Build.VERSION.SDK_INT >= 30) try {
+            c.getSystemService(WindowManager::class.java).currentWindowMetrics.windowInsets
+                .getInsets(WindowInsets.Type.navigationBars()).bottom
+        } catch (e: Exception) {
+            HLog.w(TAG, "讀不到視窗的導覽列高度", e); 0
+        } else 0
+        val remembered = runtime.getInt("navBottomPx", 0)
+        val initialBottom = NavInset.initial(fromWindow, remembered, c.dpi(NAV_MAX_DP))
+        root.addView(navSpacer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, initialBottom))
+        val createdAt = SystemClock.uptimeMillis()
+        HLog.i(TAG, "createView：navSpacer 初始高度 ${initialBottom}px（視窗 ${fromWindow}px、上次 ${remembered}px）")
 
         // Android 15+：底部手勢列 inset，避免底列按鍵被遮住（K15）
+        var zeroIgnored = false
         root.setOnApplyWindowInsetsListener { _, insets ->
-            val bottom = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            val incoming = if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.navigationBars()).bottom
             else @Suppress("DEPRECATION") insets.systemWindowInsetBottom
+            val since = SystemClock.uptimeMillis() - createdAt
             val lp = navSpacer.layoutParams
-            if (lp.height != bottom) { lp.height = bottom; navSpacer.layoutParams = lp }
+            val bottom = NavInset.resolve(lp.height, incoming, since)
+            if (bottom != incoming && !zeroIgnored) {
+                zeroIgnored = true
+                HLog.i(TAG, "insets：剛建立時收到 0px，維持 ${lp.height}px（createView 後 $since ms）")
+            }
+            if (lp.height != bottom) {
+                HLog.i(TAG, "insets：底部 ${lp.height}px → ${bottom}px（createView 後 $since ms）")
+                lp.height = bottom; navSpacer.layoutParams = lp
+            }
+            if (bottom > 0 && bottom != runtime.getInt("navBottomPx", 0)) runtime.edit().putInt("navBottomPx", bottom).apply()
             insets
         }
+        // 剛建立時被略過的 0 如果是真的（例如全螢幕 App 把導覽列藏起來），過了這段時間再問一次系統
+        root.postDelayed({ if (root.isAttachedToWindow) root.requestApplyInsets() }, NavInset.GRACE_MS + 100)
         panelArea.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
             val lp = gearMenu.layoutParams
             val w = ((r - l) * 0.96f).toInt()
@@ -1207,6 +1234,8 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         private const val TAG = "ImeController"
         const val COMPOSING_DP = 32f
         const val TOPBAR_DP = 52f
+        /** 導覽列高度的合理上限（三鍵導覽約 48dp），超過就當成壞值不採用 */
+        const val NAV_MAX_DP = 96f
 
         /** 自動配對的成對符號（半形的 < > 與引號 " ' 前後同字，不配對，避免打程式碼或比較符號時多出字）。 */
         private val PAIRS = mapOf(

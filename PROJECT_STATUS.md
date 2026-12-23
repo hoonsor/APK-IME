@@ -1,6 +1,6 @@
 # 倬注音（APK-IME）— 專案狀態
 
-> 目前版本：v0.12.0（已合併 main，未推 tag）｜ 最後更新：2026/12/19
+> 目前版本：v0.12.0（已合併 main，未推 tag）；v0.12.1 在分支 `fix/nav-spacer-initial-inset`，等倬同意才合併 ｜ 最後更新：2026/12/23
 > 專案規則與架構見 `AGENTS.md`；每日開發細節見 `docs/STATUS_ZHUYIN.md`。
 
 ## 📌 專案概述
@@ -36,6 +36,7 @@
 - [ ] 聯絡人匯入（FEATURES D3；權限已宣告、功能未實作）
 
 ## 🧪 待實機驗證
+- [ ] 鍵盤跳出來時底部閃一下（v0.12.1）：裝 v0.12.1 後照平常用一兩天，尤其是手機放一陣子沒用、再到 LINE 等 App 點輸入框的第一次。成功＝鍵盤一出現最下面一列就完整，不再有 1～2 秒被蓋住後跳一下。**還是會閃的話**：當下到倬注音設定頁「7. 問題排查紀錄」按「傳給 Claude」，再跟 AI 說 `#抓Log`；Log 裡 `createView：navSpacer 初始高度 …px（視窗 …px、上次 …px）` 與 `insets：底部 …px → …px（createView 後 … ms）` 兩種紀錄會說明當下發生什麼（模擬器重現不出停留 1～2 秒，原因要靠這份實機 Log 確認）
 - [ ] 傳給 Claude（v0.11.0）：設定頁 7.「傳給 Claude」→ 顯示「已存成 ZhuyinIME-log-….txt」，備份資料夾（預設 `Documents/HoonsorBackup/ZhuyinIME/`）出現該檔，Dropsync 同步到 Dropbox 後電腦看得到；按鈕下方「上次上傳…／上傳到…」更新；關掉「自動傳給 Claude」後隔天不再自動出現新檔
 - [ ] 自選備份資料夾（v0.10.0）：設定頁「選擇備份資料夾…」實際選一個資料夾（模擬器選資料夾會讓 System UI ANR，只能實機）→ 下方顯示「自選資料夾：…」→「立即備份」後 zip 出現在該資料夾；「改回預設資料夾」後回到 `Documents/HoonsorBackup/ZhuyinIME/`
 - [ ] 問題排查紀錄（v0.10.0）：設定頁 7.「存成檔案…」選位置存檔、「分享 Log」分享到 LINE／雲端硬碟；打開檔案確認有 onCreate／onStartInput、語音開始／辨識完成（字數與模型）／語音結束，而且**沒有任何打的字或語音內容**
@@ -72,6 +73,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
+| v0.12.1 | 2026/12/23 | （分支 fix/nav-spacer-initial-inset） | fix(keyboard): 鍵盤底下讓出手勢列的墊片（navSpacer）建立時就有高度：先用視窗回報的導覽列高度，拿不到就用上次記住的值（存在不進備份的 `ime_runtime` 偏好檔）；剛建立 2 秒內收到的 0 不覆蓋已知高度，2 秒後再向系統問一次。新增 `NavInset`（純邏輯）與 NavInsetTest 8 項；問題排查紀錄新增 createView 與 insets 變動兩種紀錄（只記像素與毫秒） | 倬回報在其他 App 點輸入框時，鍵盤最底下有時 1～2 秒沒有完整顯示、閃一下才正常；原本墊片高度從 0 開始，要等系統送來 insets 才撐高 |
 | v0.12.0 | 2026/12/19 | （分支 feat/v0.12.0-backup-trigger） | feat(backup): android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `tw.hoonsor.ime.hoonsorbackup`），同簽章的桌面 App 可用 `run`／`status` 叫輸入法立即備份、讀回上次備份狀態；Manifest 新增 signature 權限 `tw.hoonsor.permission.AGENT`（本 App 原本沒有 Agent API） | 倬要在桌面儀表板一鍵叫所有自己的 App 備份 |
 | v0.11.0 | 2026/12/06 | （分支 feat/log-upload） | feat(log): android-logkit 1.0.0 → 1.1.0；設定頁 7. 問題排查紀錄加「傳給 Claude」按鈕、上傳狀態與資料夾、「自動傳給 Claude」開關（沒有語音動作，APP 尚未實作 Agent API） | 倬要省掉「匯出 → 傳電腦 → 貼給 Claude」，Log 直接進備份資料夾由 Dropsync 同步 |
 | v0.10.0 | 2026/12/05 | （本筆提交，分支 feat/logkit-backup） | feat: 自動備份升級 android-auto-backup 1.1.0，設定頁可「選擇備份資料夾／改回預設資料夾」；新增問題排查紀錄（hoonsor-kit android-logkit：`ImeApp`、設定頁「7. 問題排查紀錄」分享 Log／存成檔案／清除；`core/contracts` 新增 `Diag` 讓語音模組也能記錄）；記錄點：輸入法 onCreate／onStartInput／onFinishInput／onDestroy、語音開始／結束／錯誤碼／字數、STT 與潤飾模型、額度與備援、麥克風權限、錄音錯誤、備份與字典匯入匯出、所有 catch 到的例外；絕不記輸入內容 | 倬要每個 APP 的備份資料夾可自選，出問題時能一鍵匯出 Log 給 AI 排查 |
@@ -106,6 +108,7 @@
 ## 🤝 交接紀錄
 | 日期 | 電腦 | 完成 | 決定＋原因 | 放棄＋原因 | 未完成 | 下一步 | 環境注意事項 |
 |---|---|---|---|---|---|---|---|
+| 2026/12/23 | A（分支 `fix/nav-spacer-initial-inset`，已 push，未合併） | v0.12.1：修鍵盤跳出時底部閃一下。先加診斷 Log 在模擬器（Medium_Phone_API_37.0，手勢導覽）重現：修正前每次 createView 都是 0px，25～50 ms 後才變 72px；修正後 createView 當下就是 72px，強制停止後重開 3 次、轉橫再轉回都沒有再變動。`:engine:zhuyin:test`、`:feature:voice:test`、`:app:testDebugUnitTest`（含新的 NavInsetTest 8 項）、`assembleDebug` 通過 | 初始值優先用 `windowManager.currentWindowMetrics`，再退回上次記住的值（兩層保險：不確定 ColorOS 在視窗還沒顯示時會不會回 0）；記住的值放 `ime_runtime` 偏好檔而不是 `ime`，因為 `ime` 會進每日備份，像素值換手機就不對；0 只在剛建立 2 秒內略過，之後照系統給的，避免全螢幕 App 藏起導覽列時底下永遠多一條 | 永遠不接受 0（全螢幕 App 會多一條空白）；把高度寫死成 dp（各機型、三鍵導覽不同） | **模擬器上 insets 在第一個畫面之前就到了，看不到停留 1～2 秒的殘缺**，所以「手機上為什麼會拖到 1～2 秒」沒有直接證據，要等實機 Log；全螢幕（藏導覽列）App 裡叫出鍵盤沒有測；API 29 沒有測（走記住的值） | 倬同意後打 `pre-merge-v0.12.1`、合併 main；實機驗證見「待實機驗證」第一項；正式 tag 等倬決定 | 模擬器測鍵盤要先 `settings put secure show_ime_with_hard_keyboard 1`（有實體鍵盤的 AVD 不會畫螢幕鍵盤）；`am force-stop` 輸入法後系統會把預設輸入法切回 Gboard，要再 `ime set`；GBTest 那台裝的是正式簽章版，debug 版裝不上去（不要解除安裝，會清資料） |
 | 2026/12/19 | A（由 108 號桌面對話派工的子代理，分支 `feat/v0.12.0-backup-trigger`） | v0.12.0：升 android-auto-backup 1.2.0 讓桌面儀表板一鍵備份（kit-add 複製 BackupTriggerProvider.java，AutoBackup／BackupJobService 與模組相同；新增 `.hoonsor-kit.json`）；Manifest 加 provider 與 `tw.hoonsor.permission.AGENT`（signature）宣告；README、AGENTS 同步 | provider 名稱寫完整類別名 `tw.hoonsor.backup.BackupTriggerProvider`（applicationId 與程式套件不同，不能用「.」簡寫）；authority 用 `${applicationId}.hoonsorbackup`＝`tw.hoonsor.ime.hoonsorbackup` | 無 | 實機驗證：裝桌面 v0.22.0 後按儀表板「一鍵備份」，`Documents/HoonsorBackup/ZhuyinIME/` 出現新檔；正式 tag `v0.12.0` 等倬決定 | 倬決定發版時推 `v0.12.0` tag | 無新增環境變數；建置同上一筆 |
 | 2026/12/06 | A（由 42 號對話派工的子代理，worktree `D:/dev/wt/zhuyin-voice-ime-logkit`、分支 `feat/log-upload`，從本機 `origin/main` 切出，未 push） | v0.11.0：HLog.java／HLogTest.kt 換成 android-logkit 1.1.0（專案沒有客製）；`SettingsActivity` 的「7. 問題排查紀錄」加「傳給 Claude」按鈕（進行中顯示「整理中…」並停用）、上傳狀態與資料夾兩行、「自動傳給 Claude」開關，「分享 Log」「存成檔案…」「清除紀錄」保留；README、AGENTS 同步 | 不做語音動作 `log_upload`：沒有 AgentProvider，`docs/agent-manifest.json` 是 `"status": "planned"` 規劃版，等實作 Agent API 時再加；設定頁是框架 View（沒有 Compose），維持同一種寫法 | 無 | 模擬器驗證（主線做）、實機驗證、push、合併、tag；這次 `git fetch` 失敗（Could not resolve host: github.com），分支是從本機既有的 `origin/main` 切的，合併前請先 fetch | 主線模擬器驗證 → 合併 main → 推 `v0.11.0` tag（versionCode 13） | 無新增環境變數；建置同上一筆 |
 | 2026/12/05 | A（由 42 號對話派工的子代理，worktree `D:/dev/wt/zhuyin-voice-ime-logkit`、分支 `feat/logkit-backup`） | v0.10.0：android-auto-backup 升 1.1.0（原本 1.0.0 的 lambda 版直接換成模組檔）＋設定頁自選資料夾；android-logkit 1.0.0 放 `app/src/main/java/tw/hoonsor/log/`；新增 `ImeApp`；`core/contracts/Diag.kt`；app 內 `android.util.Log` 全換成 `HLog`；語音模組改用 `Diag`；設定頁「7. 問題排查紀錄」；測試補 HLogTest（模組附的）、DiagTest、ImeBackupTest 加 treeLabel | HLog 放 app、跨模組用 contracts 的 `Diag`＋`DiagSink`（app 注入），不讓 core／feature 依賴 app；排程從 ImeService＋設定頁合併到 Application；`onStartInput` 只在換輸入框時記一次（避免洗掉 Log）；只記套件名與 inputType、字數，不記文字；音訊焦點：本 App 沒有要求音訊焦點（錄音不需要），所以沒有焦點事件可記 | 在 feature:voice 直接用 android.util.Log（匯不出來）；讓 feature:voice 依賴 app（依賴方向錯誤）；記錄辨識文字前幾個字（個資風險） | 實機驗證（自選資料夾、存成檔案、分享到 LINE／雲端硬碟）、合併、推 tag | 主線檢視 → 合進 main（先打 `pre-merge-v0.10.0`）→ 倬實機驗證「待實機驗證」v0.10.0 各項 → 推 `v0.10.0` tag | 命令列建置 `JAVA_HOME=C:/Users/hoonsor/.jdks/jbr-21.0.11`；worktree 要自己複製 `local.properties` |
