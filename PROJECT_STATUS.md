@@ -73,6 +73,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
+| v0.13.1 | 2026-12-28 | — | 共用模組 android-auto-backup 1.4.0：上一份備份檔不見時會重存（不再假成功）、備份資料夾被刪會重建、超過 7 天的舊備份自動刪但至少留最新 3 份 | 倬 2026-12-28 清空統一備份資料夾後按桌面一鍵備份，顯示 15 個完成但資料夾只有 5 個 App 有檔案：舊模組只比內容雜湊、不檢查上一份還在不在 |
 | v0.13.0 | 2026-12-24 | kit/backup-1.3.0 | 共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾 | 倬要從桌面統一管理各 App 的備份位置（108 號 v0.24.0） |
 | v0.12.1 | 2026/12/23 | b4c25ae（合併 7b0a67b） | fix(keyboard): 鍵盤底下讓出手勢列的墊片（navSpacer）建立時就有高度：先用視窗回報的導覽列高度，拿不到就用上次記住的值（存在不進備份的 `ime_runtime` 偏好檔）；剛建立 2 秒內收到的 0 不覆蓋已知高度，2 秒後再向系統問一次。新增 `NavInset`（純邏輯）與 NavInsetTest 8 項；問題排查紀錄新增 createView 與 insets 變動兩種紀錄（只記像素與毫秒） | 倬回報在其他 App 點輸入框時，鍵盤最底下有時 1～2 秒沒有完整顯示、閃一下才正常；原本墊片高度從 0 開始，要等系統送來 insets 才撐高 |
 | v0.12.0 | 2026/12/19 | （分支 feat/v0.12.0-backup-trigger） | feat(backup): android-auto-backup 1.1.0 → 1.2.0，新增 `tw.hoonsor.backup.BackupTriggerProvider`（authority `tw.hoonsor.ime.hoonsorbackup`），同簽章的桌面 App 可用 `run`／`status` 叫輸入法立即備份、讀回上次備份狀態；Manifest 新增 signature 權限 `tw.hoonsor.permission.AGENT`（本 App 原本沒有 Agent API） | 倬要在桌面儀表板一鍵叫所有自己的 App 備份 |
@@ -124,3 +125,10 @@
 | 2026/10/25 | 未確認（電腦名稱 DESKTOP-5DM4EDT） | 四符號鍵（注音右鍵、英文左右鍵）、`Punct` 改為帶四角符號的 data class、新增 PunctKeyTest | 四符號鍵沿用一般符號鍵流程（成對符號、英文詞累積、大寫一次性解除）；寬文字（.com）自動內縮或縮小字級 | — | 實機驗證、推 v0.7.1 tag | 倬實機回饋 | Android Studio 內建 JBR 是 Java 25（Gradle 8.9 不能用），命令列建置要設 `JAVA_HOME=C:/Users/hoonsor/.jdks/jbr-21.0.11` |
 | 2026/10/18 | A（家裡） | 幻聽過濾提交、共用簽章、GitHub Actions、App 內更新（框架元件版，移植自鬧鐘 APP） | 更新 UI 用 AlertDialog＋執行緒（專案不用 AndroidX／coroutines）；只在設定頁檢查，鍵盤不連網 | — | 推 tag、實機驗證換簽章 | 見「下一步」 | 本機建置用 `C:/Users/hoonsor/.jdks/jbr-21.0.11` |
 | 2026/11/29 | A（家裡） | v0.9.1：語音流程對齊桌面版（截斷保護、推理強度、STT temperature、逾時、未潤飾贅詞規則），`:feature:voice:test` 19 項、`:engine:zhuyin:test`、`:app:testDebugUnitTest`、`assembleDebug` 通過 | 截斷時拋錯走既有的備援→原文流程（不另寫分支）；贅詞清單照桌面版 soul.md 寫死在 `TextRules`（手機沒有 soul 檔） | 桌面版的詞庫模糊修正（手機改用潤飾提示的個人詞典，已涵蓋）；桌面 AGC（手機不需要） | 實機錄一段 1～3 分鐘的長段口述確認不會消失；v0.9.1 tag 尚未推送（倬決定何時發版） | 倬實機測長段口述後推 `v0.9.1` tag 發版 | 本機 Gradle 要用 `~/.jdks/jbr-21.0.11`（Android Studio 內建 JBR 是 25，Gradle 8.9 不支援）；倬的 Groq 組織封鎖 `openai/gpt-oss-120b`（403），若潤飾備援設成它會失敗 |
+### 2026/12/28／電腦 A（v0.13.1 備份模組 1.4.0）
+- 完成：共用模組 android-auto-backup 1.4.0：上一份備份檔不見時會重存（不再假成功）、備份資料夾被刪會重建、超過 7 天的舊備份自動刪但至少留最新 3 份。
+- 原因：倬 2026-12-28 清空統一備份資料夾後按桌面一鍵備份，顯示 15 個完成但資料夾只有 5 個 App 有檔案：舊模組只比內容雜湊、不檢查上一份還在不在。
+- 決定：清除規則是倬選的「超過 7 天就刪，至少留最新 3 份」（上限仍是 7 份）；不全刪是因為很少改資料的 App 會一份都不剩。
+- 驗證：模擬器（桌面 debug 版）重現舊版假成功，1.4.0 在「資料夾清空／子資料夾被刪／選的資料夾整個被刪」都會重存，過期清除只動自己的檔；單元測試與編譯由 CI 跑。未驗證：OPPO 實機。
+- 下一步：倬更新後在桌面按一次一鍵備份，確認每個 App 的子資料夾都有檔案。
+

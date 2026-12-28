@@ -168,7 +168,7 @@ class SettingsActivity : Activity() {
             text = "每天把字典（自建詞、英文詞、常用短語、學習紀錄）、鍵盤設定與 AI 模型設定存成一個 zip 到備份資料夾" +
                 "（預設是手機的 ${AutoBackup.folder(ZhuyinBackupSource())}），再用 Dropsync 把 Documents/HoonsorBackup 同步到 Dropbox；" +
                 "也可以按「選擇備份資料夾」改存到別的地方（例如雲端硬碟同步的資料夾）。\n" +
-                "・內容沒變就不另存，只留最近 ${AutoBackup.KEEP} 份。\n" +
+                "・內容沒變就不另存，${AutoBackup.KEEP_RULE}。\n" +
                 "・不含 API key（換機要重新貼上）與剪貼簿紀錄（可能有密碼等敏感內容）。\n" +
                 "・還原會整份取代目前的字典與設定；還原前會自動保留目前的字典，可用「復原上次匯入前的字典」反悔。\n" +
                 "・手機可能延後背景工作，晚幾小時屬正常；需要時按「立即備份」。"
