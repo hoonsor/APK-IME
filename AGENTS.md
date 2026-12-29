@@ -58,7 +58,7 @@ app/                     輸入法主體
   keyboard/  KeyboardLayouts（版面資料）、KeyboardView（自繪）、FanOverlayView（扇子）
   topbar/    ToolbarView、CandidateBarView、ComposingBoxView
   panel/     PanelController、TileGridView（編輯面板、齒輪）、CandidateGridView、RowListView
-  clipboard/ ClipboardHistory、ClipSearch（SearchTarget）
+  clipboard/ ClipboardHistory、ClipSearch（SearchTarget）、ClipShare（抓網址、開語音總控分享畫面）
   settings/  SettingsActivity、DictionaryActivity、DictionaryCsv（匯出入格式）、ExportProvider（分享）、Prefs、ImeBackup（每日自動備份 zip）
   ImeApp                       v0.10.0 新增的 Application：HLog.init → Diag.sink → AutoBackup.logger → 排每日備份
   java/tw/hoonsor/backup/      hoonsor-kit android-auto-backup 1.2.0（每日自動備份、自選資料夾、桌面一鍵備份 BackupTriggerProvider）

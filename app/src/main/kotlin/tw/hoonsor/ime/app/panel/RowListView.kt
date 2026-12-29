@@ -20,7 +20,13 @@ import tw.hoonsor.ime.app.ui.dpi
  */
 class RowListView(context: Context) : LinearLayout(context) {
 
-    data class Action(val label: String, val highlight: Boolean = false, val onClick: () -> Unit)
+    /** [fitText]：項目右側的按鈕固定 44dp 寬只放得下一個圖示，文字按鈕要設 true 讓寬度跟著文字。 */
+    data class Action(
+        val label: String,
+        val highlight: Boolean = false,
+        val fitText: Boolean = false,
+        val onClick: () -> Unit,
+    )
 
     data class Row(
         val text: String,
@@ -105,7 +111,7 @@ class RowListView(context: Context) : LinearLayout(context) {
         })
         texts.setOnClickListener { r.onClick() }
         row.addView(texts, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        for (a in r.actions) row.addView(button(a), LayoutParams(dpi(44f), dpi(40f)).apply { marginStart = dpi(4f) })
+        for (a in r.actions) row.addView(button(a), LayoutParams(if (a.fitText) LayoutParams.WRAP_CONTENT else dpi(44f), dpi(40f)).apply { marginStart = dpi(4f) })
         return row
     }
 

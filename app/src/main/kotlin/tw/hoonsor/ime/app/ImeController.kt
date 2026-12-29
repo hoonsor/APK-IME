@@ -21,6 +21,8 @@ import tw.hoonsor.ime.app.ai.AiSettingsActivity
 import tw.hoonsor.ime.app.ai.AppVoiceTerms
 import tw.hoonsor.ime.app.ai.KeystoreSecretStore
 import tw.hoonsor.ime.app.clipboard.ClipSearchStrip
+import tw.hoonsor.ime.app.clipboard.ClipShare
+import tw.hoonsor.ime.app.clipboard.ClipUrl
 import tw.hoonsor.ime.app.clipboard.ClipboardHistory
 import tw.hoonsor.ime.app.clipboard.SearchTarget
 import tw.hoonsor.ime.app.keyboard.FanItem
@@ -1097,17 +1099,26 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         ))
         val now = System.currentTimeMillis()
         clipPanel.setRows(all.map { c ->
+            val url = ClipUrl.first(c.text)
             RowListView.Row(
                 text = c.text,
                 sub = ago(now - c.time) + if (c.pinned) "・已釘選" else "",
                 pinned = c.pinned,
                 onClick = { pasteClip(c.text) },
-                actions = listOf(
+                actions = listOfNotNull(
+                    url?.let { RowListView.Action("分享", fitText = true) { shareClipUrl(it) } },
                     RowListView.Action(if (c.pinned) "📍" else "📌", highlight = c.pinned) { clips.togglePin(c.text) },
                     RowListView.Action("✕") { clips.remove(c.text) },
                 ),
             )
         }, "還沒有剪貼簿紀錄。\n在任何 App 複製文字後，這裡就會出現（釘選的項目不會被清除）。")
+    }
+
+    /** 把這筆的網址交給語音總控的分享畫面；不貼上、不自動送出。 */
+    private fun shareClipUrl(url: String) {
+        val error = ClipShare.open(ctx, url)
+        closeClipboard()   // 回到鍵盤：分享畫面可以直接打備註；失敗時提示才會顯示在候選列
+        if (error != null) toast(error)
     }
 
     private fun pasteClip(text: String) {

@@ -16,6 +16,11 @@
         android:protectionLevel="signature" />
     <uses-permission android:name="tw.hoonsor.permission.AGENT" />
 
+    <!-- 剪貼簿面板「分享」：只查得到語音總控正式版，用來開它的分享畫面 -->
+    <queries>
+        <package android:name="tw.hoonsor.voicehub" />
+    </queries>
+
     <application
         android:name=".ImeApp"
         android:allowBackup="false"

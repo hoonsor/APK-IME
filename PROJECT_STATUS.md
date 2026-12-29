@@ -1,6 +1,6 @@
 # 倬注音（APK-IME）— 專案狀態
 
-> 目前版本：v0.12.1（2026/12/23 倬同意後已合併 main 並推正式 tag `v0.12.1`；合併前標籤 `pre-merge-v0.12.1`） ｜ 最後更新：2026/12/23
+> 目前版本：v0.14.0（分支 `feat/clip-share`，未合併；main 是 v0.13.1）。v0.12.1（2026/12/23 倬同意後已合併 main 並推正式 tag `v0.12.1`；合併前標籤 `pre-merge-v0.12.1`） ｜ 最後更新：2026/12/23
 > 專案規則與架構見 `AGENTS.md`；每日開發細節見 `docs/STATUS_ZHUYIN.md`。
 
 ## 📌 專案概述
@@ -32,10 +32,12 @@
 - [x] 自動備份可自選資料夾、問題排查紀錄（匯出 Log）（v0.10.0，2026/12/05，android-auto-backup 1.1.0＋android-logkit 1.0.0；待實機驗證）
 - [x] v0.11.0：android-logkit 升 1.1.0，問題排查紀錄加「傳給 Claude」按鈕、上傳狀態與資料夾、「自動傳給 Claude」開關；沒有語音動作（Agent API 尚未實作）（2026/12/06）
 - [x] v0.12.0：android-auto-backup 升 1.2.0，桌面儀表板可一鍵叫輸入法備份（2026/12/19；待實機驗證）
+- [x] v0.14.0：剪貼簿含網址的紀錄可「分享」到語音總控（2026/12/29；待實機驗證）
 - [ ] 流程標準補齊：健康檢查頁、LAB 版
 - [ ] 聯絡人匯入（FEATURES D3；權限已宣告、功能未實作）
 
 ## 🧪 待實機驗證
+- [ ] 剪貼簿分享（v0.14.0）：複製一個 Threads 或 YouTube 連結 → 點任一輸入框叫出倬注音 → 扇子「剪」→ 該筆右邊按「分享」。成功＝跳出語音總控的分享畫面、網址正確，原本的輸入框沒有多出文字
 - [ ] 鍵盤跳出來時底部閃一下（v0.12.1）：裝 v0.12.1 後照平常用一兩天，尤其是手機放一陣子沒用、再到 LINE 等 App 點輸入框的第一次。成功＝鍵盤一出現最下面一列就完整，不再有 1～2 秒被蓋住後跳一下。**還是會閃的話**：當下到倬注音設定頁「7. 問題排查紀錄」按「傳給 Claude」，再跟 AI 說 `#抓Log`；Log 裡 `createView：navSpacer 初始高度 …px（視窗 …px、上次 …px）` 與 `insets：底部 …px → …px（createView 後 … ms）` 兩種紀錄會說明當下發生什麼（模擬器重現不出停留 1～2 秒，原因要靠這份實機 Log 確認）
 - [ ] 傳給 Claude（v0.11.0）：設定頁 7.「傳給 Claude」→ 顯示「已存成 ZhuyinIME-log-….txt」，備份資料夾（預設 `Documents/HoonsorBackup/ZhuyinIME/`）出現該檔，Dropsync 同步到 Dropbox 後電腦看得到；按鈕下方「上次上傳…／上傳到…」更新；關掉「自動傳給 Claude」後隔天不再自動出現新檔
 - [ ] 自選備份資料夾（v0.10.0）：設定頁「選擇備份資料夾…」實際選一個資料夾（模擬器選資料夾會讓 System UI ANR，只能實機）→ 下方顯示「自選資料夾：…」→「立即備份」後 zip 出現在該資料夾；「改回預設資料夾」後回到 `Documents/HoonsorBackup/ZhuyinIME/`
@@ -73,6 +75,7 @@
 
 | 版本 | 日期 | Commit | 變更內容 | 為什麼 |
 |---|---|---|---|---|
+| v0.14.0 | 2026-12-29 | feat/clip-share（未合併） | feat(clipboard): 剪貼簿面板含 http(s) 網址的紀錄多「分享」鍵，開啟語音總控的分享畫面（只帶網址、不貼上、不自動送出）；Manifest 新增 `<queries>` tw.hoonsor.voicehub | 倬：部分社群 APP 只能複製網址，不能分享到其他 APP |
 | v0.13.1 | 2026-12-28 | — | 共用模組 android-auto-backup 1.4.0：上一份備份檔不見時會重存（不再假成功）、備份資料夾被刪會重建、超過 7 天的舊備份自動刪但至少留最新 3 份 | 倬 2026-12-28 清空統一備份資料夾後按桌面一鍵備份，顯示 15 個完成但資料夾只有 5 個 App 有檔案：舊模組只比內容雜湊、不檢查上一份還在不在 |
 | v0.13.0 | 2026-12-24 | kit/backup-1.3.0 | 共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾 | 倬要從桌面統一管理各 App 的備份位置（108 號 v0.24.0） |
 | v0.12.1 | 2026/12/23 | b4c25ae（合併 7b0a67b） | fix(keyboard): 鍵盤底下讓出手勢列的墊片（navSpacer）建立時就有高度：先用視窗回報的導覽列高度，拿不到就用上次記住的值（存在不進備份的 `ime_runtime` 偏好檔）；剛建立 2 秒內收到的 0 不覆蓋已知高度，2 秒後再向系統問一次。新增 `NavInset`（純邏輯）與 NavInsetTest 8 項；問題排查紀錄新增 createView 與 insets 變動兩種紀錄（只記像素與毫秒） | 倬回報在其他 App 點輸入框時，鍵盤最底下有時 1～2 秒沒有完整顯示、閃一下才正常；原本墊片高度從 0 開始，要等系統送來 insets 才撐高 |
@@ -110,6 +113,7 @@
 ## 🤝 交接紀錄
 | 日期 | 電腦 | 完成 | 決定＋原因 | 放棄＋原因 | 未完成 | 下一步 | 環境注意事項 |
 |---|---|---|---|---|---|---|---|
+| 2026-12-29 | A（由 101 號對話處理，分支 `feat/clip-share`） | v0.14.0 剪貼簿「分享」鍵；單元測試 111 項；模擬器（API 37）實測：網址正確帶到語音總控、1.3 倍字體放得下、語音總控停用時候選列有提示 | 提示走候選列（ColorOS 不顯示輸入法 Toast）；抓網址規則與語音總控 `ShareText.firstUrl` 一致，改一邊要看另一邊；只接正式版不接 LAB | 自動送出（要讓倬先看過網址） | 實機驗證；完全沒安裝語音總控的提示沒實測 | 倬同意後合併、發版 | 語音總控 `ShareActivity` 改名要同步改 `ClipShare.kt` |
 | 2026-12-24 | A（由 108 號桌面對話處理） | v0.13.0：共用模組升級：android-auto-backup 1.3.0、android-logkit 1.2.0（kit-add -Force，原檔未改）。桌面「App 備份位置」可以一次把這個 App 的備份改到統一資料夾；App 沒在跑時被叫起來備份不再失敗；「傳給 Claude」的 Log 跟著寫進同一個子資料夾；驗證：本機單元測試 63 項全過、正式版編譯通過（版號調整前跑的，版號改後由 CI 再跑）；桌面叫它換位置的流程用待辦在模擬器驗過，這個 App 本身沒個別實測 | 次版本號＋1，沿用上次升模組的做法 | 無 | 實機確認：桌面設定 › App 備份位置，選統一資料夾、勾選這個 App、按「改到統一資料夾」，這一列變成 ✓ | 倬實機驗證 | 用工作樹從 origin/main 開 kit/backup-1.3.0 分支合併，沒動到其他分支；合併前標籤 pre-merge-v0.13.0 |
 | 2026/12/23 | A（分支 `fix/nav-spacer-initial-inset`，已 push，未合併） | v0.12.1：修鍵盤跳出時底部閃一下。先加診斷 Log 在模擬器（Medium_Phone_API_37.0，手勢導覽）重現：修正前每次 createView 都是 0px，25～50 ms 後才變 72px；修正後 createView 當下就是 72px，強制停止後重開 3 次、轉橫再轉回都沒有再變動。`:engine:zhuyin:test`、`:feature:voice:test`、`:app:testDebugUnitTest`（含新的 NavInsetTest 8 項）、`assembleDebug` 通過 | 初始值優先用 `windowManager.currentWindowMetrics`，再退回上次記住的值（兩層保險：不確定 ColorOS 在視窗還沒顯示時會不會回 0）；記住的值放 `ime_runtime` 偏好檔而不是 `ime`，因為 `ime` 會進每日備份，像素值換手機就不對；0 只在剛建立 2 秒內略過，之後照系統給的，避免全螢幕 App 藏起導覽列時底下永遠多一條 | 永遠不接受 0（全螢幕 App 會多一條空白）；把高度寫死成 dp（各機型、三鍵導覽不同） | **模擬器上 insets 在第一個畫面之前就到了，看不到停留 1～2 秒的殘缺**，所以「手機上為什麼會拖到 1～2 秒」沒有直接證據，要等實機 Log；全螢幕（藏導覽列）App 裡叫出鍵盤沒有測；API 29 沒有測（走記住的值） | 倬同意後打 `pre-merge-v0.12.1`、合併 main；實機驗證見「待實機驗證」第一項；正式 tag 等倬決定 | 模擬器測鍵盤要先 `settings put secure show_ime_with_hard_keyboard 1`（有實體鍵盤的 AVD 不會畫螢幕鍵盤）；`am force-stop` 輸入法後系統會把預設輸入法切回 Gboard，要再 `ime set`；GBTest 那台裝的是正式簽章版，debug 版裝不上去（不要解除安裝，會清資料） |
 | 2026/12/19 | A（由 108 號桌面對話派工的子代理，分支 `feat/v0.12.0-backup-trigger`） | v0.12.0：升 android-auto-backup 1.2.0 讓桌面儀表板一鍵備份（kit-add 複製 BackupTriggerProvider.java，AutoBackup／BackupJobService 與模組相同；新增 `.hoonsor-kit.json`）；Manifest 加 provider 與 `tw.hoonsor.permission.AGENT`（signature）宣告；README、AGENTS 同步 | provider 名稱寫完整類別名 `tw.hoonsor.backup.BackupTriggerProvider`（applicationId 與程式套件不同，不能用「.」簡寫）；authority 用 `${applicationId}.hoonsorbackup`＝`tw.hoonsor.ime.hoonsorbackup` | 無 | 實機驗證：裝桌面 v0.22.0 後按儀表板「一鍵備份」，`Documents/HoonsorBackup/ZhuyinIME/` 出現新檔；正式 tag `v0.12.0` 等倬決定 | 倬決定發版時推 `v0.12.0` tag | 無新增環境變數；建置同上一筆 |
