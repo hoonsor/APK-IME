@@ -1,5 +1,6 @@
 package tw.hoonsor.ime.app.settings
 
+import tw.hoonsor.ime.app.HashTags
 import tw.hoonsor.ime.zhuyin.Syllable
 import tw.hoonsor.ime.zhuyin.Zhuyin
 import java.nio.ByteBuffer
@@ -123,6 +124,9 @@ object DictionaryCsv {
                 TYPE_PHRASE, TYPE_CONTACT -> {
                     val t = content.trim()
                     if (t.isEmpty()) { errors += "第 $lineNo 行：中文詞是空的"; continue }
+                    // # 詞（例如 #新專案）不需要注音，填成中文詞也收
+                    val tag = HashTags.normalize(t)
+                    if (tag != null) { words += tag; continue }
                     if (reading.isEmpty()) { pending += Pending(lineNo, t, type == TYPE_CONTACT); continue }
                     val r = parseReadings(reading)
                     when {
@@ -136,7 +140,7 @@ object DictionaryCsv {
                     when {
                         w.isEmpty() -> errors += "第 $lineNo 行：英文詞是空的"
                         w.any { it.isWhitespace() } -> errors += "第 $lineNo 行：英文詞「$w」不能有空格"
-                        else -> words += w
+                        else -> words += HashTags.normalize(w) ?: w
                     }
                 }
                 TYPE_QUICK -> {

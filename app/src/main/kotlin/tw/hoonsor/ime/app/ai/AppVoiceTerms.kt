@@ -1,5 +1,6 @@
 package tw.hoonsor.ime.app.ai
 
+import tw.hoonsor.ime.app.HashTags
 import tw.hoonsor.ime.app.UserPhraseStore
 import tw.hoonsor.ime.contracts.VoiceTermProvider
 
@@ -13,7 +14,8 @@ class AppVoiceTerms(private val store: UserPhraseStore) : VoiceTermProvider {
         for ((t, _, n) in store.usages()) used[t] = (used[t] ?: 0) + n
         val phrases = store.phrases().map { it.text }.filter { it.length >= 2 }.distinct()
             .sortedByDescending { used[it] ?: 0 }
-        val words = store.words().filter { it.length in 2..30 }
+        // # 詞是打字用的捷徑，不帶進語音，避免說「新專案」被寫成「#新專案」
+        val words = store.words().filter { it.length in 2..30 && !HashTags.isTyping(it) }
         return (phrases + words).distinct().take(limit)
     }
 }

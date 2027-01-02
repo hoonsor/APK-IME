@@ -90,7 +90,7 @@ class SettingsActivity : Activity() {
 
         title("4. 使用者字典")
         button("檢視／編輯 注音自建詞") { openDict(DictionaryActivity.MODE_PHRASES) }
-        button("檢視／編輯 英文詞（字母＋符號）") { openDict(DictionaryActivity.MODE_WORDS) }
+        button("檢視／編輯 英文詞與 # 詞（例如 #新專案）") { openDict(DictionaryActivity.MODE_WORDS) }
         button("常用短語") { openDict(DictionaryActivity.MODE_QUICK) }
         col.addView(TextView(this).apply {
             text = "匯出／匯入（中文詞、英文詞、常用短語、學習紀錄）"
