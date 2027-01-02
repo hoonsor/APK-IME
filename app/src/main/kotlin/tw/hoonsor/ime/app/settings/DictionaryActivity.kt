@@ -20,6 +20,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import tw.hoonsor.ime.app.HashTags
 import tw.hoonsor.ime.app.LexiconHolder
 import tw.hoonsor.ime.app.UserPhraseStore
 import tw.hoonsor.ime.app.ui.dp
@@ -52,7 +53,7 @@ class DictionaryActivity : Activity() {
         }
         col.addView(TextView(this).apply {
             text = when (mode) {
-                MODE_WORDS -> "英文詞（字母＋符號）"
+                MODE_WORDS -> "英文詞與 # 詞"
                 MODE_QUICK -> "常用短語"
                 else -> "注音自建詞"
             }
@@ -60,7 +61,7 @@ class DictionaryActivity : Activity() {
         })
         col.addView(TextView(this).apply {
             text = when (mode) {
-                MODE_WORDS -> "連續輸入英文或符號時，候選列會出現「＋」可加入；打前幾個字母時會出現在候選列。"
+                MODE_WORDS -> "連續輸入英文或符號時，候選列會出現「＋」可加入；打前幾個字母時會出現在候選列。\n# 開頭的詞（例如 #新專案）可以是中文、不用注音，輸入 # 時才會跳出。"
                 MODE_QUICK -> "從鍵盤 ⚙ → 常用短語 點一下即可送出。可以有多行。"
                 else -> "注音欄位每個字一個音節、以空白分隔，例如：ㄒㄧㄠˇ ㄗ ㄋㄢˊ（聲調可省略，一聲不用打）。"
             }
@@ -176,7 +177,7 @@ class DictionaryActivity : Activity() {
             setPadding(dpi(20f), dpi(8f), dpi(20f), 0)
         }
         val textField = EditText(this).apply {
-            hint = when (mode) { MODE_WORDS -> "例如 abc@gmail.com"; MODE_QUICK -> "短語內容"; else -> "詞，例如 小資男" }
+            hint = when (mode) { MODE_WORDS -> "例如 abc@gmail.com 或 #新專案"; MODE_QUICK -> "短語內容"; else -> "詞，例如 小資男" }
             setText(item?.title ?: "")
             if (mode == MODE_QUICK) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -235,7 +236,7 @@ class DictionaryActivity : Activity() {
                 val w = rawText.trim()
                 if (w.isEmpty() || w.any { it.isWhitespace() }) { toast("英文詞不能空白或含空格"); return false }
                 (old?.key as? String)?.let { store.removeWord(it, external = true) }
-                store.addWord(w, external = true)
+                store.addWord(HashTags.normalize(w) ?: w, external = true)
             }
             MODE_QUICK -> {
                 if (rawText.isBlank()) { toast("內容不能空白"); return false }
@@ -245,6 +246,13 @@ class DictionaryActivity : Activity() {
                 val text = rawText.trim()
                 val readings = parseReadings(rawReading ?: "")
                 if (text.isEmpty()) { toast("詞不能空白"); return false }
+                HashTags.normalize(text)?.let { tag ->
+                    // # 詞不需要注音，改存到英文詞
+                    (old?.key as? UserPhraseStore.Phrase)?.let { store.removePhrase(it.text, it.readings, external = true) }
+                    store.addWord(tag, external = true)
+                    toast("# 詞已存到「英文詞與 # 詞」，輸入 # 時會跳出")
+                    return true
+                }
                 if (readings == null) { toast("注音格式不正確：只能輸入注音符號與聲調，以空白分隔"); return false }
                 if (readings.size != text.length) {
                     toast("注音音節數（${readings.size}）要和字數（${text.length}）相同"); return false

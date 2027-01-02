@@ -159,12 +159,18 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
     /** 需求七：連續輸入的英文字母＋符號（例如 abc@gmail.com），可一鍵加入字典。 */
     private val wordBuf = StringBuilder()
 
+    /** 正在輸入 # 詞（wordBuf 以 # 開頭）；此時中文也會累積，用來篩選字典裡的 # 詞。 */
+    private val inTag get() = HashTags.isTyping(wordBuf)
+
     /** 扇子切到符號／數字鍵盤之前的鍵盤，符號打完或按返回鍵時回到這裡。 */
     private var returnLayout = Layout.ZHUYIN
 
     /** 符號鍵盤目前的頁碼（換符號種類時回到第一頁）。 */
     private var symbolPage = 0
     private var wordMatches: List<String> = emptyList()
+
+    /** 英文詞候選列的第一格是不是「＋加入字典」。 */
+    private var wordHead = true
 
     /** 需求六：長按自建詞後等待確認刪除。 */
     private var pendingDelete: Candidate? = null
@@ -494,7 +500,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             aiBusy || (aiUndo != null && !composing) -> BarKind.AI
             composing -> BarKind.CANDIDATES
             notice != null -> BarKind.NOTICE
-            wordBuf.isNotEmpty() && (layout != Layout.ZHUYIN || wordBuf.length >= 2) -> BarKind.WORD
+            hasWordBar() -> BarKind.WORD
             assoc.isNotEmpty() -> BarKind.ASSOC
             else -> BarKind.NONE
         }
@@ -510,9 +516,17 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             }
             BarKind.WORD -> {
                 val w = wordBuf.toString()
-                wordMatches = store.words().filter { it.length > w.length && it.startsWith(w, ignoreCase = true) }.take(20)
-                val inDict = store.words().any { it == w }
-                listOf(CandItem(if (inDict) "$w ✓" else "$w ＋", accent = true)) + wordMatches.map { CandItem(it) }
+                if (inTag) {
+                    wordMatches = HashTags.suggest(store.words(), w)
+                } else {
+                    wordMatches = store.words().filter { it.length > w.length && it.startsWith(w, ignoreCase = true) }.take(20)
+                }
+                wordHead = !(inTag && w.length == 1)   // 只打了 # 時不顯示「# ＋」，直接列出建議詞
+                val inDict = store.words().any { it == (HashTags.normalize(w) ?: w) }
+                val head = if (wordHead) listOf(CandItem(if (inDict) "$w ✓" else "$w ＋", accent = true)) else emptyList()
+                // # 後面接著打中文時，聯想詞排在後面，不會因為 # 而消失
+                val tail = if (inTag) assoc.map { CandItem(display(it.text)) } else emptyList()
+                head + wordMatches.map { CandItem(it) } + tail
             }
             BarKind.ASSOC -> assoc.map { CandItem(display(it.text)) }
             BarKind.AI -> if (aiBusy) listOf(CandItem("✦ AI 處理中…", accent = true), CandItem("取消"))
@@ -530,6 +544,12 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             if (barKind == BarKind.CANDIDATES) candGrid.setItems(allItems()) else showOverlay(Overlay.NONE)
         }
         syncToolbarActive()
+    }
+
+    private fun hasWordBar() = when {
+        wordBuf.isEmpty() -> false
+        inTag && wordBuf.length == 1 -> HashTags.suggest(store.words(), wordBuf.toString()).isNotEmpty()
+        else -> layout != Layout.ZHUYIN || wordBuf.length >= 2
     }
 
     /** 剛複製的內容 → 候選列「一點即貼」（2 分鐘內、尚未打字時）。 */
@@ -574,6 +594,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
 
     private fun commit(text: String) {
         currentTarget.commitText(display(text))
+        trackTag(display(text))
         assoc = if (layout == Layout.ZHUYIN && prefs.associations && !currentTarget.hints.isPassword) {
             engine?.associations(text, 20) ?: emptyList()
         } else emptyList()
@@ -586,10 +607,11 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         while (e.state.isComposing && guard++ < 20) {
             if (e.state.candidates.isEmpty()) {
                 currentTarget.commitText(e.state.composing)
+                trackTag(e.state.composing)
                 e.reset()
                 break
             }
-            e.select(0).commit?.let { currentTarget.commitText(display(it)) }
+            e.select(0).commit?.let { currentTarget.commitText(display(it)); trackTag(display(it)) }
         }
         assoc = emptyList()
     }
@@ -608,13 +630,16 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             BarKind.ASSOC -> assoc.getOrNull(i)?.let { commit(it.text) }
             BarKind.WORD -> {
                 val w = wordBuf.toString()
-                if (i == 0) {
-                    if (store.addWord(w)) toast("已加入字典：$w") else toast("「$w」已在字典中")
-                } else {
-                    val m = wordMatches.getOrNull(i - 1) ?: return
-                    currentTarget.deleteSurroundingText(w.length, 0)
-                    currentTarget.commitText(m)
+                val n = if (wordHead) i - 1 else i
+                if (n < 0) {
+                    val d = HashTags.normalize(w) ?: w
+                    if (store.addWord(d)) toast("已加入字典：$d") else toast("「$d」已在字典中")
+                } else if (n < wordMatches.size) {
+                    replaceTyped(w, wordMatches[n])
                     wordBuf.setLength(0)
+                    assoc = emptyList()
+                } else {
+                    assoc.getOrNull(n - wordMatches.size)?.let { commit(it.text) }
                 }
             }
             BarKind.AI -> {
@@ -629,6 +654,13 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             BarKind.NONE -> {}
         }
         render()
+    }
+
+    /** 把剛打的 typed 換成 full；游標已被移到別處（前文對不上）時只插入、不刪字。 */
+    private fun replaceTyped(typed: String, full: String) {
+        val before = currentTarget.textBeforeCursor(typed.length)
+        if (before == null || before.toString() == typed) currentTarget.deleteSurroundingText(typed.length, 0)
+        currentTarget.commitText(full)
     }
 
     /**
@@ -676,7 +708,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             is KeyAction.Zhuyin -> {
                 if (e == null) { notifyLoading(); return }
                 assoc = emptyList()
-                wordBuf.setLength(0)
+                if (!inTag) wordBuf.setLength(0)
                 e.onSymbol(a.c)
             }
             is KeyAction.Commit -> {
@@ -722,7 +754,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
                     layout = Layout.ENGLISH
                 } else {
                     layout = Layout.ZHUYIN
-                    wordBuf.setLength(0)
+                    if (!inTag) wordBuf.setLength(0)
                 }
                 pinned = false
                 applyLayout()
@@ -769,10 +801,23 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
 
     /** 英文／半形符號／數字連續輸入時累積起來，候選列可「＋加入字典」（需求七）。 */
     private fun trackWord(text: String) {
+        // # 詞：注音鍵盤（自訂四符號鍵）或全形＃也能開始，之後可以接中文
+        if ((text == "#" || text == "＃") && (wordBuf.isEmpty() || inTag) && !currentTarget.hints.isPassword) {
+            wordBuf.setLength(0)   // 前一個 # 詞結束，從這個 # 重新開始
+            wordBuf.append(text)
+            return
+        }
+        if (HashTags.continues(wordBuf, text)) { wordBuf.append(text); return }
         // 允許多字元的 ASCII（例如四符號鍵的 .com），abc@gmail.com 才能整串累積
         val ok = text.isNotEmpty() && text.all { it.code in 0x21..0x7E } && layout != Layout.ZHUYIN && !currentTarget.hints.isPassword
         if (ok) wordBuf.append(text) else wordBuf.setLength(0)
         if (wordBuf.length > 64) wordBuf.setLength(0)
+    }
+
+    /** 中文送出後：還在 # 詞裡就接著累積，否則結束。 */
+    private fun trackTag(text: String) {
+        if (!inTag) return
+        if (HashTags.continues(wordBuf, text)) wordBuf.append(text) else wordBuf.setLength(0)
     }
 
     /** 四符號手勢鍵：與一般符號鍵相同處理（成對符號、英文詞累積、大寫一次性解除）；空白鍵點一下走空白流程（一聲）。 */
@@ -927,13 +972,22 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
     }
 
     /**
-     * 納入字典（需求九）：中文自動反查注音；英文／符號加入英文詞。
+     * 納入字典（需求九）：中文自動反查注音；英文／符號加入英文詞；# 開頭的詞不需要注音，輸入 # 時才會跳出。
      * 反查不到時請使用者到設定頁的字典手動新增。
      */
     private fun addSelectionToDictionary() {
         val text = imeTarget.selectedText()?.toString()?.trim()
         if (text.isNullOrEmpty()) { toast("請先選取文字"); return }
         if (text.length > 20) { toast("選取的文字太長（最多 20 字）"); return }
+        if (text[0] == '#' || text[0] == '＃') {
+            val tag = HashTags.normalize(text)
+            when {
+                tag == null -> toast("# 詞不能有空格，# 後面也要有文字")
+                store.addWord(tag) -> toast("已加入 # 詞：$tag")
+                else -> toast("「$tag」已在字典中")
+            }
+            return
+        }
         val hasCjk = text.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
         if (!hasCjk) {
             if (store.addWord(text)) toast("已加入英文詞：$text") else toast("「$text」已在字典中")
