@@ -113,8 +113,17 @@ class UserPhraseStore private constructor(context: Context) {
     @Synchronized
     fun addWord(w: String, external: Boolean = false): Boolean {
         val ok = w.isNotBlank() && words.add(w.trim())
-        if (ok) changed(external)
+        if (ok) {
+            HashTags.promote(words, w)   // 新加入的 # 詞也算最近用過
+            changed(external)
+        }
         return ok
+    }
+
+    /** 用過 # 詞：移到最前面，下次輸入 # 時排第一個。不在字典裡就不動作。 */
+    @Synchronized
+    fun useTag(tag: String) {
+        if (HashTags.promote(words, tag)) changed(false)
     }
 
     @Synchronized

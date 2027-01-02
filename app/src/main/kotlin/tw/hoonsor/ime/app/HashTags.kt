@@ -27,7 +27,22 @@ object HashTags {
         isTyping(buf) && text.isNotEmpty() && buf.length + text.length <= MAX_TYPING &&
             text.all { Character.isLetterOrDigit(it) || it == '-' || it == '_' }
 
-    /** 字典裡開頭相符、還沒打完的 # 詞。 */
+    /**
+     * 剛用過（或剛加入）的 # 詞移到最前面，其他詞的相對順序不變；回傳順序有沒有改變。
+     * 順序就是 user_dict.tsv 的列順序，所以重開機、備份還原後仍然保留（倬，2027-01-02）。
+     */
+    fun promote(words: LinkedHashSet<String>, typed: String): Boolean {
+        val tag = normalize(typed) ?: return false
+        val hit = words.firstOrNull { it == tag } ?: words.firstOrNull { it.equals(tag, ignoreCase = true) } ?: return false
+        if (words.first() == hit) return false
+        val rest = words.filter { it != hit }
+        words.clear()
+        words += hit
+        words += rest
+        return true
+    }
+
+    /** 字典裡開頭相符、還沒打完的 # 詞（依 words 的順序，也就是最近用過的在前）。 */
     fun suggest(words: List<String>, typed: String): List<String> {
         if (!isTyping(typed)) return emptyList()
         val t = "#" + typed.substring(1)

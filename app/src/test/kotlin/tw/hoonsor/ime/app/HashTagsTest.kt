@@ -18,6 +18,26 @@ class HashTagsTest {
     }
 
     @Test
+    fun `用過的井號詞排到最前面，其他順序不變`() {
+        val set = LinkedHashSet(words)
+        assertTrue(HashTags.promote(set, "#新功能"))
+        assertEquals(listOf("#新功能", "#新專案", "#開工", "#APP"), HashTags.suggest(set.toList(), "#"))
+        assertTrue(HashTags.promote(set, "＃app"))   // 全形＃、大小寫不同也算同一個
+        assertEquals(listOf("#APP", "#新功能", "#新專案", "#開工"), HashTags.suggest(set.toList(), "#"))
+        assertEquals(listOf("#新功能", "#新專案"), HashTags.suggest(set.toList(), "#新"))
+        assertEquals(words.toSet(), set)   // 沒有多也沒有少
+    }
+
+    @Test
+    fun `已在最前面、不在字典或不是井號詞時不動`() {
+        val set = LinkedHashSet(words)
+        for (w in listOf("#沒有", "abc@gmail.com", "#", "")) assertFalse(HashTags.promote(set, w))
+        HashTags.promote(set, "#開工")
+        assertFalse(HashTags.promote(set, "#開工"))
+        assertFalse(HashTags.promote(LinkedHashSet(), "#開工"))
+    }
+
+    @Test
     fun `繼續打字會篩選，英文不分大小寫，打完就不再建議自己`() {
         assertEquals(listOf("#新專案", "#新功能"), HashTags.suggest(words, "#新"))
         assertEquals(listOf("#APP"), HashTags.suggest(words, "#a"))

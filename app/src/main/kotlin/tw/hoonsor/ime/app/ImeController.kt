@@ -392,7 +392,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         editor.selecting = false
         shiftState = 0
         pinned = false
-        wordBuf.setLength(0)
+        endWord()
         pendingDelete = null
         notice = null
         // 換輸入框時以 EditorInfo 的游標位置為準（空白輸入框不一定會再通知選取變化）
@@ -429,7 +429,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
         voice?.cancel()   // 鍵盤收起時一定停止錄音（MOBILE_VOICE_HANDOFF §9.2）
         engine?.reset()
         assoc = emptyList()
-        wordBuf.setLength(0)
+        endWord()
         pendingDelete = null
         if (searching) {
             searching = false
@@ -636,6 +636,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
                     if (store.addWord(d)) toast("已加入字典：$d") else toast("「$d」已在字典中")
                 } else if (n < wordMatches.size) {
                     replaceTyped(w, wordMatches[n])
+                    if (inTag) store.useTag(wordMatches[n])
                     wordBuf.setLength(0)
                     assoc = emptyList()
                 } else {
@@ -722,7 +723,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
             }
             KeyAction.Space -> {
                 if (e?.state?.isComposing == true) e.onSymbol(' ')
-                else { assoc = emptyList(); wordBuf.setLength(0); currentTarget.commitText(" ") }
+                else { assoc = emptyList(); endWord(); currentTarget.commitText(" ") }
             }
             KeyAction.Backspace -> {
                 if (e?.state?.isComposing == true) e.onBackspace()
@@ -736,7 +737,7 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
                 if (e?.state?.isComposing == true) commitComposing()
                 else {
                     assoc = emptyList()
-                    wordBuf.setLength(0)
+                    endWord()
                     when {
                         searching -> clips.search(searchTarget.query).firstOrNull()?.let {
                             exitSearch(backToPanel = false); pasteClip(it.text)
@@ -803,21 +804,27 @@ class ImeController(private val service: InputMethodService) : KeyboardView.List
     private fun trackWord(text: String) {
         // # 詞：注音鍵盤（自訂四符號鍵）或全形＃也能開始，之後可以接中文
         if ((text == "#" || text == "＃") && (wordBuf.isEmpty() || inTag) && !currentTarget.hints.isPassword) {
-            wordBuf.setLength(0)   // 前一個 # 詞結束，從這個 # 重新開始
+            endWord()   // 前一個 # 詞結束，從這個 # 重新開始
             wordBuf.append(text)
             return
         }
         if (HashTags.continues(wordBuf, text)) { wordBuf.append(text); return }
         // 允許多字元的 ASCII（例如四符號鍵的 .com），abc@gmail.com 才能整串累積
         val ok = text.isNotEmpty() && text.all { it.code in 0x21..0x7E } && layout != Layout.ZHUYIN && !currentTarget.hints.isPassword
-        if (ok) wordBuf.append(text) else wordBuf.setLength(0)
+        if (ok) wordBuf.append(text) else endWord()
         if (wordBuf.length > 64) wordBuf.setLength(0)
     }
 
     /** 中文送出後：還在 # 詞裡就接著累積，否則結束。 */
     private fun trackTag(text: String) {
         if (!inTag) return
-        if (HashTags.continues(wordBuf, text)) wordBuf.append(text) else wordBuf.setLength(0)
+        if (HashTags.continues(wordBuf, text)) wordBuf.append(text) else endWord()
+    }
+
+    /** 一個詞打完了：如果是自己打完的 # 詞，也記成最近用過。 */
+    private fun endWord() {
+        if (inTag) store.useTag(wordBuf.toString())
+        wordBuf.setLength(0)
     }
 
     /** 四符號手勢鍵：與一般符號鍵相同處理（成對符號、英文詞累積、大寫一次性解除）；空白鍵點一下走空白流程（一聲）。 */
